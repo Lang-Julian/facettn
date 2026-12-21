@@ -5,11 +5,13 @@ import type {
   ArchetypeResult,
   AttachmentStyle,
   BandLabel,
+  ConsistencyGroup,
   ItemDef,
   Loading,
   MatchProfile,
   MatchResult,
   NormEntry,
+  Readability,
   ResponseSet,
   ScaleScore,
   ValidityFlags,
@@ -138,10 +140,61 @@ export interface ValidityInput {
   responseTimesMs: number[];
   /** score100 of the social-desirability scale, if computed. */
   sdScore100?: number;
+  /** Keyed item groups for the inconsistency index; omit to skip that check. */
+  consistencyGroups?: ConsistencyGroup[];
+}
+
+/**
+ * Above this mean pair deviation the answers contradict themselves more than any
+ * coherent responder plausibly does. Calibrated by simulation (not yet against real
+ * data): coherent respondents with heavy per-item noise (σ = 1.2 scale points) stay
+ * at p99 = 1.31, uniformly random answering lands at p01 = 1.36, median 1.60. A
+ * one-point yes-saying bias also crosses it (median 1.64) — that is a response
+ * style that blurs every scale, so flagging it is intended.
+ */
+export const INCONSISTENCY_THRESHOLD = 1.35;
+
+/**
+ * Mean deviation between opposite-keyed statements of the same scale.
+ *
+ * "Ich gehe auf Fremde zu" and "In Runden bleibe ich am Rand" should add up to
+ * roughly 6 on a 1–5 scale: agree with one, disagree with the other. For every
+ * pair of a positively and a negatively keyed item of one scale, |a + b − 6|
+ * measures how far that expectation is missed. Averaged per scale first, so long
+ * scales do not dominate, then across scales.
+ *
+ * Returns null when fewer than ten scales have an answered pair — too little to
+ * judge.
+ */
+export function inconsistencyIndex(
+  responses: ResponseSet,
+  groups: ConsistencyGroup[],
+): number | null {
+  let total = 0;
+  let scales = 0;
+  for (const g of groups) {
+    let sum = 0;
+    let pairs = 0;
+    for (const p of g.pos) {
+      const a = responses[p];
+      if (a === undefined) continue;
+      for (const n of g.neg) {
+        const b = responses[n];
+        if (b === undefined) continue;
+        sum += Math.abs(a + b - 6);
+        pairs++;
+      }
+    }
+    if (pairs > 0) {
+      total += sum / pairs;
+      scales++;
+    }
+  }
+  return scales >= 10 ? round2(total / scales) : null;
 }
 
 export function evaluateValidity(input: ValidityInput): ValidityFlags {
-  const { responses, items, responseTimesMs, sdScore100 } = input;
+  const { responses, items, responseTimesMs, sdScore100, consistencyGroups } = input;
 
   let attentionFail = false;
   for (const item of items) {
@@ -173,7 +226,24 @@ export function evaluateValidity(input: ValidityInput): ValidityFlags {
 
   const sdHigh = (sdScore100 ?? 0) > 80;
 
-  return { attentionFail, fastResponding, straightlining, sdHigh };
+  const index = consistencyGroups ? inconsistencyIndex(responses, consistencyGroups) : null;
+  const inconsistent = index !== null && index > INCONSISTENCY_THRESHOLD;
+
+  return { attentionFail, fastResponding, straightlining, sdHigh, inconsistent };
+}
+
+/**
+ * How far the result can be read.
+ * - unklar: the answers carry little signal — contradictory or near-uniform. Scores
+ *   computed from them would look like a profile and mostly be noise.
+ * - eingeschraenkt: one softer warning (a missed check, very fast answering, a
+ *   strongly flattering self-description). The profile holds, with care.
+ * - klar: nothing to flag.
+ */
+export function readabilityOf(flags: ValidityFlags): Readability {
+  if (flags.inconsistent || flags.straightlining) return 'unklar';
+  if (flags.attentionFail || flags.fastResponding || flags.sdHigh) return 'eingeschraenkt';
+  return 'klar';
 }
 
 /**

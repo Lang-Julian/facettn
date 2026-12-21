@@ -67,7 +67,19 @@ export interface ValidityFlags {
   fastResponding: boolean;
   straightlining: boolean;
   sdHigh: boolean;
+  /** Opposite statements of the same scale were both endorsed (or both rejected) too often. */
+  inconsistent: boolean;
 }
+
+/** Items of one scale, split by the direction in which they are keyed. */
+export interface ConsistencyGroup {
+  scaleId: ScaleId;
+  pos: string[];
+  neg: string[];
+}
+
+/** How far a result can be read, derived from the validity flags. */
+export type Readability = 'klar' | 'eingeschraenkt' | 'unklar';
 
 export interface ArchetypeDim {
   scaleId: ScaleId;

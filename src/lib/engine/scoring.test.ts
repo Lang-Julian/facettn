@@ -10,6 +10,8 @@ import {
   computeWellbeing,
   cosine,
   evaluateValidity,
+  inconsistencyIndex,
+  readabilityOf,
   phi,
   resolveArchetype,
   reverseCode,
@@ -228,6 +230,68 @@ describe('validity', () => {
   it('sd > 80 flags', () => {
     const f = evaluateValidity({ responses: {}, items: [], responseTimesMs: [1500], sdScore100: 90 });
     expect(f.sdHigh).toBe(true);
+  });
+});
+
+describe('inconsistency index', () => {
+  // Twelve scales, each with one positively and one negatively keyed item.
+  const groups = Array.from({ length: 12 }, (_, i) => ({ scaleId: `s${i}`, pos: [`p${i}`], neg: [`n${i}`] }));
+  const fill = (p: (i: number) => number, n: (i: number) => number) => {
+    const r: Record<string, number> = {};
+    groups.forEach((_, i) => {
+      r[`p${i}`] = p(i);
+      r[`n${i}`] = n(i);
+    });
+    return r;
+  };
+
+  it('is 0 when opposite statements mirror each other exactly', () => {
+    expect(inconsistencyIndex(fill((i) => (i % 5) + 1, (i) => 5 - (i % 5)), groups)).toBe(0);
+  });
+
+  it('is 4 when both opposite statements are fully endorsed', () => {
+    expect(inconsistencyIndex(fill(() => 5, () => 5), groups)).toBe(4);
+  });
+
+  it('returns null with fewer than ten judgeable scales', () => {
+    expect(inconsistencyIndex({ p0: 5, n0: 1 }, groups)).toBeNull();
+  });
+
+  it('flags contradictory answering but not a coherent profile', () => {
+    const contradictory = evaluateValidity({
+      responses: fill(() => 5, () => 4),
+      items: [],
+      responseTimesMs: [3000],
+      consistencyGroups: groups,
+    });
+    expect(contradictory.inconsistent).toBe(true);
+
+    const coherent = evaluateValidity({
+      responses: fill((i) => (i % 2 ? 4 : 2), (i) => (i % 2 ? 1 : 4)),
+      items: [],
+      responseTimesMs: [3000],
+      consistencyGroups: groups,
+    });
+    expect(coherent.inconsistent).toBe(false);
+  });
+});
+
+describe('readability', () => {
+  const clean = { attentionFail: false, fastResponding: false, straightlining: false, sdHigh: false, inconsistent: false };
+
+  it('is klar without flags', () => {
+    expect(readabilityOf(clean)).toBe('klar');
+  });
+
+  it('is eingeschraenkt for a single soft warning', () => {
+    expect(readabilityOf({ ...clean, fastResponding: true })).toBe('eingeschraenkt');
+    expect(readabilityOf({ ...clean, sdHigh: true })).toBe('eingeschraenkt');
+    expect(readabilityOf({ ...clean, attentionFail: true })).toBe('eingeschraenkt');
+  });
+
+  it('is unklar when the answers carry little signal', () => {
+    expect(readabilityOf({ ...clean, inconsistent: true })).toBe('unklar');
+    expect(readabilityOf({ ...clean, straightlining: true })).toBe('unklar');
   });
 });
 
