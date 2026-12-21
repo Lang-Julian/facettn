@@ -27,14 +27,14 @@ const STRENGTH_SCALES = [
 ];
 
 const FRICTION_TIPS: Record<string, string> = {
-  big5_C: 'Klärt früh, was „erledigt“ für euch beide bedeutet — der Begriff meint bei euch messbar Verschiedenes.',
+  big5_C: 'Klärt früh, was „erledigt“ für euch beide bedeutet. Das Wort meint bei euch messbar Verschiedenes.',
   big5_E: 'Plant Sozial- und Ruhezeiten getrennt statt als Kompromiss. Ein halber Abend für beide macht niemanden glücklich.',
-  big5_N: 'Vereinbart ein Signalwort für „ich brauche kurz Ruhe“ — das verhindert, dass Stress als Zurückweisung ankommt.',
+  big5_N: 'Vereinbart ein Signalwort für „ich brauche kurz Ruhe“. So kommt Stress nicht als Zurückweisung an.',
   big5_O: 'Wechselt euch beim Planen ab: einmal Abenteuer, einmal Bewährtes. So gewinnt keiner dauerhaft.',
   big5_A: 'Benennt Konflikte früh. Die konfliktscheue Seite sammelt sonst, die direkte merkt es zu spät.',
-  adhs: 'Ein gemeinsamer sichtbarer Kalender entlastet mehr als jede Absprache — er ersetzt Erinnern durch Nachschauen.',
+  adhs: 'Ein gemeinsamer sichtbarer Kalender entlastet mehr als jede Absprache. Er ersetzt Erinnern durch Nachschauen.',
   autism: 'Behandelt Rückzug und Reizschutz als Selbstfürsorge, nicht als Ablehnung. Das ist der häufigste Fehlschluss hier.',
-  hsp: 'Die reizempfindlichere Person bestimmt die Lautstärke des Abends — das ist keine Rücksicht, sondern Physik.',
+  hsp: 'Die reizempfindlichere Person bestimmt die Lautstärke des Abends. Das ist keine Rücksicht, sondern Physik.',
   att_secure: 'Die sicherere Seite kann Verlässlichkeit vorleben, ohne die andere zu therapieren.',
 };
 
@@ -106,7 +106,7 @@ export function buildMatchInsights(a: Profile, b: Profile): MatchInsights {
       {
         label: 'Gemeinsame Gelassenheit',
         value: Math.round(components.neuroBase),
-        note: 'Je niedriger die kombinierte Stressreaktivität, desto stabiler laufen Konflikte ab — der größte Einzeleffekt der Forschung.',
+        note: 'Je niedriger die kombinierte Stressreaktivität, desto stabiler laufen Konflikte ab. Das ist der größte Einzeleffekt in der Forschung.',
       },
       {
         label: 'Gemeinsame Verträglichkeit',

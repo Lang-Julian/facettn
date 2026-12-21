@@ -207,8 +207,27 @@ Durchgehend als Ausprägung formuliert, nie als Schwellenwert oder Cutoff.
 | Antwortgeschwindigkeit | Median unter 800 ms je Item |
 | Antwortmuster | über 60 % identische Antwortstufe |
 | Soziale Erwünschtheit | Skalenwert über 80 |
+| Widersprüchlichkeit | Stimmigkeitsindex ab 1,35 (siehe unten) |
 
-Die Indikatoren führen zu einem Hinweis, nie zum Verwerfen des Ergebnisses.
+**Stimmigkeitsindex.** Innerhalb jeder Skala werden positiv und negativ gepolte Items
+über ihre primäre Skala gepaart (39 Skalen haben solche Paare). Je Paar zählt
+|a + b − 6|: 0 heißt vollkommen stimmig (etwa 5 und 1), 4 heißt maximal widersprüchlich
+(beide 5 oder beide 1). Gemittelt wird zuerst je Skala, dann über die Skalen. Unter zehn
+Skalen mit beantwortetem Paar ist der Index nicht definiert. Die Schwelle 1,35 stammt
+aus Simulationen: stimmige Antwortende mit Streuung σ = 1,2 erreichen im 99. Perzentil
+1,31, gleichverteilte Zufallsantworten liegen im 1. Perzentil bei 1,36 und im Median
+bei 1,60, durchgehende Zustimmung bei 1,64.
+
+Aus den Indikatoren folgt die **Lesbarkeit** des Ergebnisses:
+
+| Lesbarkeit | Bedingung | Darstellung |
+|---|---|---|
+| klar | kein Indikator | vollständig |
+| eingeschränkt | Aufmerksamkeit, Geschwindigkeit oder soziale Erwünschtheit | vollständig, mit Hinweis |
+| unklar | Widersprüchlichkeit oder Antwortmuster | ohne Archetyp, Porträt und Muster, Werte mit Warnung |
+
+Kein Indikator verwirft ein Ergebnis. Bei „unklar“ werden nur die Teile ausgeblendet,
+die aus Zufallsdaten eine scheinbar persönliche Aussage machen würden.
 
 ### 4.8 Musterregeln
 

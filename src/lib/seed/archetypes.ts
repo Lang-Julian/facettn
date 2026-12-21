@@ -11,7 +11,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 1,
     dims: [{ scaleId: 'adhs' }, { scaleId: 'autism' }, { scaleId: 'big5_O' }],
     descriptionDe:
-      'Du verbindest Detailtiefe mit sprunghafter Kreativität. Wo andere entweder das große Bild oder die Feinheiten sehen, webst du beides zusammen — oft auf Wegen, die niemand sonst gegangen wäre.',
+      'Du verbindest Detailtiefe mit sprunghafter Kreativität. Wo andere entweder das große Bild oder die Feinheiten sehen, webst du beides zusammen. Oft auf Wegen, die niemand sonst gegangen wäre.',
     strengths: ['Tiefe Fokussierung', 'Originelle Verknüpfungen', 'Ehrlichkeit'],
     growthAreas: ['Reizüberflutung dosieren', 'Pausen bewusst einplanen'],
   },
@@ -22,7 +22,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 2,
     dims: [{ scaleId: 'autism' }, { scaleId: 'big5_O' }],
     descriptionDe:
-      'Du tauchst tief in Themen ein und siehst Muster, die andere übersehen. Oberflächlichkeit langweilt dich — echte Tiefe ist dein Element.',
+      'Du tauchst tief in Themen ein und siehst Muster, die andere übersehen. Oberflächlichkeit langweilt dich, echte Tiefe ist dein Element.',
     strengths: ['Detailtiefe', 'Ausdauer bei Herzensthemen', 'Verlässliche Ehrlichkeit'],
     growthAreas: ['Übergänge und Planänderungen abfedern', 'Erholungsfenster nach Sozialkontakt'],
   },
@@ -33,7 +33,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 3,
     dims: [{ scaleId: 'adhs' }, { scaleId: 'big5_O' }, { scaleId: 'big5_E' }],
     descriptionDe:
-      'Energiegeladen, kreativ, viele Projekte gleichzeitig. Dein Kopf sprüht — die Kunst ist, die besten Funken auch ins Ziel zu tragen.',
+      'Energiegeladen, kreativ, viele Projekte gleichzeitig. Dein Kopf sprüht. Die Kunst ist, die besten Funken auch ins Ziel zu tragen.',
     strengths: ['Ideenreichtum', 'Ansteckende Energie', 'Mut zum Anfangen'],
     growthAreas: ['Projekte zu Ende bringen', 'Externe Struktur als Verbündete nutzen'],
   },
@@ -55,7 +55,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 5,
     dims: [{ scaleId: 'dark_bold' }, { scaleId: 'big5_C' }, { scaleId: 'big5_N', invert: true }],
     descriptionDe:
-      'Ruhig, risikofreudig, zielorientiert. Druck macht dich nicht kleiner, sondern klarer — du entscheidest, wenn andere zögern.',
+      'Ruhig, risikofreudig, zielorientiert. Druck macht dich nicht kleiner, sondern klarer. Du entscheidest, wenn andere noch zögern.',
     strengths: ['Stressresistenz', 'Klare Entscheidungen', 'Zielstrebigkeit'],
     growthAreas: ['Die Perspektive Betroffener bewusst einholen', 'Geduld mit langsameren Tempi'],
   },
@@ -88,7 +88,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 8,
     dims: [{ scaleId: 'att_secure' }, { scaleId: 'big5_A' }, { scaleId: 'big5_C' }],
     descriptionDe:
-      'Verlässlich, stabil, ein sicherer Hafen. Menschen in deinem Umfeld wissen: Auf dich ist Verlass — in guten wie in stürmischen Zeiten.',
+      'Verlässlich, stabil, ein sicherer Hafen. Menschen in deinem Umfeld wissen: Auf dich ist Verlass, in guten wie in stürmischen Zeiten.',
     strengths: ['Verlässlichkeit', 'Emotionale Stabilität', 'Loyalität'],
     growthAreas: ['Eigene Wünsche aktiv äußern', 'Veränderung als Chance sehen'],
   },
@@ -110,7 +110,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 10,
     dims: [{ scaleId: 'att_avoid' }, { scaleId: 'dark_bold' }, { scaleId: 'big5_E', invert: true }],
     descriptionDe:
-      'Autark, selbstgenügsam, gern mit gesundem Abstand. Du brauchst niemanden, um ganz zu sein — Nähe lässt du bewusst und dosiert zu.',
+      'Autark, selbstgenügsam, gern mit gesundem Abstand. Du brauchst niemanden, um ganz zu sein. Nähe lässt du bewusst und dosiert zu.',
     strengths: ['Selbstständigkeit', 'Innere Ruhe', 'Klare Grenzen'],
     growthAreas: ['Verletzlichkeit als Stärke ausprobieren', 'Hilfe annehmen üben'],
   },
@@ -121,7 +121,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 11,
     dims: [{ scaleId: 'masking' }, { scaleId: 'autism' }, { scaleId: 'big5_N' }],
     descriptionDe:
-      'Du passt dich meisterhaft an — liest Räume, spiegelst Erwartungen, funktionierst. Der Preis ist Erschöpfung: Die Maske zu tragen kostet Kraft, die andere nicht sehen.',
+      'Du passt dich meisterhaft an. Du liest Räume, spiegelst Erwartungen, funktionierst. Der Preis ist Erschöpfung: Die Maske zu tragen kostet Kraft, die andere nicht sehen.',
     strengths: ['Soziale Beobachtungsgabe', 'Anpassungskunst', 'Empathisches Feingefühl'],
     growthAreas: ['Sichere Räume finden, in denen die Maske fallen darf', 'Erholung nach Sozialkontakt ernst nehmen'],
   },
@@ -143,7 +143,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 13,
     dims: [{ scaleId: 'big5_C' }, { scaleId: 'love_anpacken' }, { scaleId: 'big5_N', invert: true }],
     descriptionDe:
-      'Praktisch, zupackend, verlässlich. Du zeigst Zuneigung durch Taten — wer dich hat, hat jemanden, der wirklich anpackt.',
+      'Praktisch, zupackend, verlässlich. Du zeigst Zuneigung durch Taten. Wer dich hat, hat jemanden, der wirklich anpackt.',
     strengths: ['Umsetzungskraft', 'Verlässlichkeit', 'Pragmatismus'],
     growthAreas: ['Auch Worte für Gefühle finden', 'Nicht alles allein stemmen'],
   },
@@ -154,7 +154,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     priority: 14,
     dims: [],
     descriptionDe:
-      'Vielseitig, flexibel, ohne extreme Ausschläge. Du kannst dich auf viele Situationen und Menschen einstellen — deine Balance ist keine Langeweile, sondern Anpassungsintelligenz.',
+      'Vielseitig, flexibel, ohne extreme Ausschläge. Du kannst dich auf viele Situationen und Menschen einstellen. Deine Balance ist keine Langeweile, sondern Anpassungsintelligenz.',
     strengths: ['Flexibilität', 'Ausgeglichenheit', 'Breites Verhaltensrepertoire'],
     growthAreas: ['Eigene Kanten bewusst zeigen', 'Position beziehen, auch wenn es unbequem ist'],
   },

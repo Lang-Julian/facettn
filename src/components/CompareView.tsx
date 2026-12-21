@@ -2,25 +2,36 @@
 
 // Comparison without a server and without a consent database: both results arrive
 // as links, both are decoded locally, the match is computed in the browser. Consent
-// is not a checkbox here — it is the act of handing someone your link.
+// is not a checkbox here. It is the act of handing someone your link.
+//
+// Either link may be password protected. Each one is unlocked separately, in the
+// browser, and neither password leaves the page.
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { buildProfile } from '@/lib/profile';
 import { decodePayload, extractPayload } from '@/lib/share/payload';
+import { isLocked } from '@/lib/share/lock';
 import { buildMatchInsights, type MatchInsights } from '@/lib/match';
-import ResultRadar from './ResultRadar';
 import { sitePath } from '@/lib/urls';
+import LockGate from './LockGate';
+import ResultRadar from './ResultRadar';
 
 export default function CompareView() {
+  const [ready, setReady] = useState(false);
+  const [ownFragment, setOwnFragment] = useState<string | null>(null);
   const [ownPayload, setOwnPayload] = useState<string | null>(null);
   const [otherInput, setOtherInput] = useState('');
+  const [otherLocked, setOtherLocked] = useState<string | null>(null);
   const [otherPayload, setOtherPayload] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const hash = window.location.hash.replace(/^#/, '');
-    if (hash) setOwnPayload(hash);
+    setReady(true);
+    if (!hash) return;
+    setOwnFragment(hash);
+    if (!isLocked(hash)) setOwnPayload(hash);
   }, []);
 
   const insights: MatchInsights | null = useMemo(() => {
@@ -35,131 +46,192 @@ export default function CompareView() {
     }
   }, [ownPayload, otherPayload]);
 
-  function submit() {
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     setError(null);
     const extracted = extractPayload(otherInput);
     if (!extracted) {
-      setError('Das sieht nicht nach einem Facettn-Ergebnis-Link aus. Er enthält ein #-Zeichen, gefolgt von „v3.“ und einer langen Ziffernfolge.');
+      setError('Das sieht nicht nach einem Facettn-Link aus. Ein Ergebnis-Link enthält ein #, danach folgt eine lange Zeichenfolge.');
       return;
     }
-    if (extracted === ownPayload) {
-      setError('Das ist dein eigener Link — du brauchst den einer anderen Person.');
+    if (extracted === ownFragment || extracted === ownPayload) {
+      setError('Das ist dein eigener Link. Hier gehört der Link der anderen Person hin.');
+      return;
+    }
+    if (isLocked(extracted)) {
+      setOtherLocked(extracted);
       return;
     }
     setOtherPayload(extracted);
   }
 
+  if (!ready) return <div aria-busy="true" style={{ minHeight: '50vh' }} />;
+
+  if (!ownFragment) {
+    return (
+      <div className="lock-gate enter">
+        <span className="kicker">Vergleich</span>
+        <h1>Zuerst dein eigenes Ergebnis.</h1>
+        <p className="muted">
+          Ein Vergleich startet immer von deinem Ergebnis aus. Öffne deinen Link und tippe dort auf „Mit jemandem
+          vergleichen“. Noch kein Ergebnis? Dann mach zuerst den Test.
+        </p>
+        <Link className="btn" href="/test" style={{ marginTop: 12 }}>
+          Test starten
+        </Link>
+      </div>
+    );
+  }
+
   if (!ownPayload) {
     return (
-      <div className="card">
-        <h1>Profile vergleichen</h1>
-        <p>
-          Für einen Vergleich brauchst du zuerst dein eigenes Ergebnis. Öffne deinen
-          Ergebnis-Link und wähle dort „Mit jemandem vergleichen“ — oder mach den Test.
-        </p>
-        <Link className="btn" href="/test">Test starten</Link>
-      </div>
+      <LockGate
+        fragment={ownFragment}
+        title="Dein Ergebnis ist geschützt"
+        text="Gib dein Passwort ein, um dein eigenes Profil für den Vergleich zu öffnen. Es bleibt in diesem Browser."
+        onUnlocked={(p) => setOwnPayload(p)}
+      />
     );
   }
 
   if (!insights) {
     return (
-      <div>
-        <h1>Profile vergleichen</h1>
+      <div className="compare enter">
+        <span className="kicker">Vergleich</span>
+        <h1>Zwei Profile, ein Blick.</h1>
+        <p className="lede">
+          Füge den Link der anderen Person ein. Beide Profile werden in deinem Browser verglichen, die Daten gehen
+          nirgendwohin.
+        </p>
         <div className="card">
-          <p>
-            Füge den Ergebnis-Link der anderen Person ein. Beide Profile werden{' '}
-            <strong>in deinem Browser</strong> verglichen — die Daten gehen nirgendwohin.
-          </p>
-          <label htmlFor="other-link">Ergebnis-Link der anderen Person</label>
-          <input
-            id="other-link"
-            type="text"
-            value={otherInput}
-            onChange={(e) => setOtherInput(e.target.value)}
-            placeholder="https://…/ergebnis/#v3.43125…"
-          />
-          {error ? <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p> : null}
-          <button className="btn" style={{ marginTop: 12 }} disabled={!otherInput.trim()} onClick={submit}>
-            Vergleichen
-          </button>
-          <p className="inset-note" style={{ marginTop: 18 }}>
-            Eine Einwilligung musst du hier nicht anklicken: Wer seinen Link weitergibt,
-            entscheidet damit selbst. Ohne Link kein Vergleich.
-          </p>
+          {otherLocked ? (
+            <>
+              <p style={{ marginTop: 0 }}>
+                <strong>Dieser Link ist mit einem Passwort geschützt.</strong> Die andere Person muss es dir sagen oder
+                selbst hier eintippen.
+              </p>
+              <LockGate compact fragment={otherLocked} onUnlocked={(p) => setOtherPayload(p)} />
+              <button
+                className="link-quiet"
+                style={{ marginTop: 14 }}
+                onClick={() => {
+                  setOtherLocked(null);
+                  setOtherInput('');
+                }}
+              >
+                Anderen Link verwenden
+              </button>
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              <label htmlFor="other-link">Link der anderen Person</label>
+              <input
+                id="other-link"
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                value={otherInput}
+                onChange={(e) => setOtherInput(e.target.value)}
+                placeholder="…/ergebnis/#v3.43125…"
+              />
+              {error ? (
+                <p role="alert" className="form-error">
+                  {error}
+                </p>
+              ) : null}
+              <button className="btn" type="submit" style={{ marginTop: 14 }} disabled={!otherInput.trim()}>
+                Vergleichen
+              </button>
+            </form>
+          )}
         </div>
+        <p className="fine" style={{ marginTop: 18 }}>
+          Eine Einwilligung musst du hier nicht anklicken. Wer seinen Link weitergibt, entscheidet damit selbst. Ohne Link
+          kein Vergleich.
+        </p>
       </div>
     );
   }
 
   return (
-    <div>
-      <h1>Euer Vergleich</h1>
+    <div className="compare enter">
+      <span className="kicker">Euer Vergleich</span>
+      <div className="match-total">{insights.total} %</div>
+      <p className="lede" style={{ marginTop: 0 }}>
+        Eine Passungs-Einschätzung, <strong>kein Ähnlichkeitswert.</strong>
+      </p>
+      <p>
+        Nur zwei der fünf Bestandteile vergleichen euch miteinander. Die anderen drei bewerten Eigenschaften, die in der
+        Forschung unabhängig von Ähnlichkeit mit zufriedenen Beziehungen zusammenhängen: Gelassenheit, Verträglichkeit und
+        wie eure Bindungsmuster zusammenpassen. Darum kann ein sehr ähnliches Paar niedriger liegen als ein ungleiches.
+      </p>
+      <p className="fine">
+        Eine Orientierung, keine Prognose. Die Effekte in der Forschung sind echt, aber klein. Kein Algorithmus ersetzt
+        echtes Kennenlernen.
+      </p>
 
-      <div className="card" style={{ textAlign: 'center' }}>
-        <span className="kicker">Passungs-Einschätzung</span>
-        <div className="match-total">{insights.total} %</div>
-        <p style={{ fontSize: '0.9rem', color: 'var(--ink-soft)', margin: '4px 0 0' }}>
-          Das ist <strong>kein Ähnlichkeitswert</strong>. Nur zwei der fünf Bestandteile
-          vergleichen euch miteinander; die anderen drei bewerten Eigenschaften, die die
-          Forschung unabhängig von Ähnlichkeit mit Beziehungszufriedenheit verknüpft —
-          gemeinsame Gelassenheit, Verträglichkeit und Bindungspassung.
-        </p>
-        <p style={{ fontSize: '0.9rem', color: 'var(--ink-soft)' }}>
-          Deshalb kann ein sehr ähnliches Paar niedriger liegen als ein ungleiches: Zwei
-          Menschen mit demselben unsicheren Bindungsmuster haben es real schwerer als zwei
-          verschiedene, von denen einer sicher gebunden ist. Die Aufschlüsselung unten zeigt,
-          woher der Wert kommt.
-        </p>
-        <p style={{ fontSize: '0.9rem', color: 'var(--ink-faint)', marginBottom: 0 }}>
-          Eine Orientierung, keine Prognose. Die Forschung zu Partnerpassung findet reale,
-          aber kleine Effekte — kein Algorithmus ersetzt echtes Kennenlernen.
-        </p>
-      </div>
-
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Eure Profile übereinander</h2>
+      <section className="report-section">
+        <h2>Eure Profile übereinander</h2>
         <ResultRadar
           data={insights.overlay.map((o) => ({ axis: o.axis, value: o.a, compare: o.b }))}
-          compareLabel="Anderes Profil"
+          compareLabel="Die andere Person"
         />
-      </div>
+      </section>
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Woraus sich der Wert zusammensetzt</h2>
-        <ul className="tight-list">
+      <section className="report-section">
+        <h2>Woraus sich der Wert zusammensetzt</h2>
+        <div className="bars">
           {insights.breakdown.map((b) => (
-            <li key={b.label}>
-              <strong>{b.label}:</strong> {b.value} von 100 — {b.note}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {insights.sharedStrengths.length > 0 ? (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}>Gemeinsame Stärken</h2>
-          <ul className="pill-list">
-            {insights.sharedStrengths.map((s) => <li key={s}>{s}</li>)}
-          </ul>
-        </div>
-      ) : null}
-
-      {insights.frictions.length > 0 ? (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}>Mögliche Reibungspunkte</h2>
-          {insights.frictions.map((f) => (
-            <div key={f.point.slice(0, 24)} style={{ marginBottom: 16 }}>
-              <p style={{ margin: '4px 0', fontWeight: 600 }}>{f.point}</p>
-              <p style={{ margin: 0, color: 'var(--ink-soft)' }}>{f.tip}</p>
+            <div className="bar-row" key={b.label}>
+              <div className="bar-head">
+                <span className="bar-name">{b.label}</span>
+                <span className="bar-val">
+                  <b>{b.value}</b> von 100
+                </span>
+              </div>
+              <div className="bar-track">
+                <div className="bar-fill" style={{ width: `${b.value}%` }} />
+              </div>
+              <p className="bar-note">{b.note}</p>
             </div>
           ))}
         </div>
+      </section>
+
+      {insights.sharedStrengths.length > 0 ? (
+        <section className="report-section">
+          <h2>Was ihr gemeinsam habt</h2>
+          <ul className="pill-list">
+            {insights.sharedStrengths.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
-      <div style={{ textAlign: 'center', marginTop: 24 }}>
-        <a className="link-quiet" href={`${sitePath('/ergebnis')}#${ownPayload}`}>← Zurück zu deinem Ergebnis</a>
-      </div>
+      {insights.frictions.length > 0 ? (
+        <section className="report-section">
+          <h2>Wo es reiben kann</h2>
+          <div className="patterns">
+            {insights.frictions.map((f) => (
+              <article className="pattern" key={f.point.slice(0, 24)}>
+                <h3 style={{ marginTop: 0 }}>{f.point}</h3>
+                <div className="sowhat">
+                  <b>Was hilft</b>
+                  {f.tip}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <p style={{ textAlign: 'center', marginTop: 40 }}>
+        <a className="link-quiet" href={`${sitePath('/ergebnis')}#${ownFragment}`}>
+          ← Zurück zu deinem Ergebnis
+        </a>
+      </p>
     </div>
   );
 }

@@ -1,13 +1,11 @@
 'use client';
 
-// Forced-choice control for the love-style pairs.
+// Forced choice for the love-style pairs.
 //
-// Preferences need a trade-off, not agreement: on a Likert scale nearly everyone
+// Preferences need a trade-off, not agreement: on a rating scale nearly everyone
 // endorses "kind words mean a lot to me", which flattens the profile. Here the two
-// options compete, so answering costs a decision.
-//
-// Keyboard: 1 and 2 pick, arrow keys move between the radios, and the group is a
-// real fieldset whose legend carries the question.
+// options compete, so answering costs a decision. Two large cards, side by side on
+// wide screens and stacked on a phone. Keys 1 and 2 pick.
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -27,7 +25,7 @@ export default function ChoiceScale({
   onSelect: (value: number) => void;
 }) {
   const [selected, setSelected] = useState<number | undefined>(value);
-  const [confirming, setConfirming] = useState(false);
+  const [committing, setCommitting] = useState(false);
   const byPointer = useRef(false);
 
   useEffect(() => {
@@ -35,13 +33,12 @@ export default function ChoiceScale({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const el = document.activeElement;
       if (el instanceof HTMLInputElement && el.type !== 'radio') return;
-      if (el instanceof HTMLTextAreaElement) return;
       if (e.key !== '1' && e.key !== '2') return;
       e.preventDefault();
       const v = Number(e.key);
       setSelected(v);
-      setConfirming(true);
-      setTimeout(() => onSelect(v), 140);
+      setCommitting(true);
+      setTimeout(() => onSelect(v), 160);
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -49,53 +46,47 @@ export default function ChoiceScale({
 
   function choose(v: number) {
     setSelected(v);
-    if (byPointer.current) {
-      byPointer.current = false;
-      setConfirming(true);
-      try {
-        navigator.vibrate?.(10);
-      } catch {
-        /* not available */
-      }
-      setTimeout(() => onSelect(v), 200);
+    if (!byPointer.current) return;
+    byPointer.current = false;
+    setCommitting(true);
+    try {
+      navigator.vibrate?.(8);
+    } catch {
+      /* not available */
     }
+    setTimeout(() => onSelect(v), 260);
   }
+
+  const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  const option = (v: 1 | 2, label: string) => (
+    <label className="duel-opt">
+      <input
+        type="radio"
+        name={name}
+        value={v}
+        checked={selected === v}
+        onPointerDown={() => (byPointer.current = true)}
+        onChange={() => choose(v)}
+      />
+      <span className="letter" aria-hidden>{v}</span>
+      <span>{capitalise(label)}</span>
+    </label>
+  );
 
   return (
     <div>
-      <fieldset className="likert choice" disabled={confirming}>
+      <fieldset className="duel" disabled={committing}>
         <legend className="sr-only">{question}</legend>
-        {[
-          { v: 1, label: optionA },
-          { v: 2, label: optionB },
-        ].map((o, i) => (
-          <label
-            key={o.v}
-            className={`likert-option choice-option ${selected === o.v && confirming ? 'confirmed' : ''}`}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={o.v}
-              checked={selected === o.v}
-              onPointerDown={() => (byPointer.current = true)}
-              onChange={() => choose(o.v)}
-            />
-            <span aria-hidden className="likert-dot" style={{ '--fill': 1 } as React.CSSProperties} />
-            <span className="likert-label">{o.label}</span>
-            <kbd className="likert-key" aria-hidden>
-              {i + 1}
-            </kbd>
-          </label>
-        ))}
+        {option(1, optionA)}
+        <span className="duel-or" aria-hidden>oder</span>
+        {option(2, optionB)}
       </fieldset>
-
-      <p className="kbd-hint" aria-hidden>
-        Beides zählt — entscheide, was <em>mehr</em> fehlen würde. Tasten <kbd>1</kbd> und <kbd>2</kbd>.
+      <p className="quiz-hint" aria-hidden>
+        Beides zählt. Entscheide, was dir <em>mehr</em> fehlen würde. Tasten <kbd>1</kbd> und <kbd>2</kbd>.
       </p>
-
-      {selected !== undefined && !confirming ? (
-        <button className="btn" style={{ marginTop: 8 }} onClick={() => onSelect(selected)}>
+      {selected !== undefined && !committing ? (
+        <button className="btn" style={{ marginTop: 18 }} onClick={() => onSelect(selected)}>
           Weiter
         </button>
       ) : null}

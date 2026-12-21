@@ -56,6 +56,20 @@ const foreign = pages.filter((p) => {
 });
 check('Keine CSP nennt einen fremden Host', foreign.length === 0, foreign.join(', '));
 
+// House style on what readers actually see: no dash joins, no semicolons. The unit
+// test covers the source, this covers the rendered pages (scripts and styles removed).
+const styleHits: string[] = [];
+for (const p of pages) {
+  const text = readFileSync(p, 'utf8')
+    .replace(/<script[\s\S]*?<\/script>/g, ' ')
+    .replace(/<style[\s\S]*?<\/style>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z]+;|&#\d+;/g, ' ');
+  const m = /.{0,30}(—|\s–\s|[A-Za-zÄÖÜäöüß]; [A-Za-zÄÖÜäöüß]).{0,30}/.exec(text);
+  if (m) styleHits.push(`${p}: …${m[0].trim()}…`);
+}
+check('Kein Gedankenstrich und kein Semikolon im sichtbaren Text', styleHits.length === 0, styleHits.slice(0, 5).join(' | '));
+
 const base = process.env.BASE_PATH ?? '';
 if (base) {
   const missing = pages.filter((p) => !readFileSync(p, 'utf8').includes(`${base}/_next/`));

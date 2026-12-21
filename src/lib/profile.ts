@@ -9,10 +9,11 @@ import {
   computeForcedChoice,
   computeWellbeing,
   evaluateValidity,
+  readabilityOf,
   resolveArchetype,
 } from '@/lib/engine/scoring';
-import type { AttachmentStyle, BandLabel, ValidityFlags } from '@/lib/engine/types';
-import { ITEMS, LOADINGS, PHQ9_ITEM_IDS, GAD7_ITEM_IDS } from '@/lib/seed/items';
+import type { AttachmentStyle, BandLabel, Readability, ValidityFlags } from '@/lib/engine/types';
+import { CONSISTENCY_GROUPS, ITEMS, LOADINGS, PHQ9_ITEM_IDS, GAD7_ITEM_IDS } from '@/lib/seed/items';
 import { NORMS } from '@/lib/seed/norms';
 import { ARCHETYPES, ARCHETYPE_BY_ID } from '@/lib/seed/archetypes';
 import type { ArchetypeDef } from '@/lib/engine/types';
@@ -23,6 +24,8 @@ export interface Profile {
   percentiles: Record<string, number>;
   bands: Record<string, BandLabel>;
   validity: ValidityFlags;
+  /** How far the result can be read — 'unklar' suppresses the archetype on the page. */
+  readability: Readability;
   attachmentStyle: AttachmentStyle;
   archetype: ArchetypeDef;
   patterns: DetectedPattern[];
@@ -61,6 +64,7 @@ export function buildProfile(
     items: ITEMS,
     responseTimesMs,
     sdScore100: scores['sd'],
+    consistencyGroups: CONSISTENCY_GROUPS,
   });
 
   const wellbeingRaw = computeWellbeing(answers, PHQ9_ITEM_IDS, GAD7_ITEM_IDS);
@@ -79,6 +83,7 @@ export function buildProfile(
     percentiles,
     bands,
     validity,
+    readability: readabilityOf(validity),
     attachmentStyle,
     archetype,
     patterns: detectPatterns(scores, attachmentStyle),

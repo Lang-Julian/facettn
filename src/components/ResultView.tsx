@@ -1,62 +1,93 @@
 'use client';
 
-// The evaluation. Reads the answers out of the URL fragment, scores them in the
-// browser and renders the full report — no server round-trip, no gate, no e-mail.
+// The evaluation. Reads the answers from the URL fragment, scores them in the
+// browser and renders the whole report. No server round trip, no gate, no e-mail.
+//
+// Reading order, built for someone who has just spent twenty minutes on this:
+// who you are in one stone and a few sentences, then everything at a glance, then
+// what plays together, then the depth for whoever wants it.
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { buildProfile, type Profile } from '@/lib/profile';
-import { decodePayload, stripWellbeing } from '@/lib/share/payload';
+import { buildPortrait } from '@/lib/portrait';
+import { decodePayload } from '@/lib/share/payload';
+import { isLocked } from '@/lib/share/lock';
 import { DISCLAIMER_RESULT, PRIVACY_PROMISE, VALIDITY_NOTES } from '@/lib/content/copy';
 import { DIMENSIONS, OVERLAPS, RADAR_SCALES, radarValues } from '@/lib/content/dimensions';
-import { SCALE_BY_ID, SCALES } from '@/lib/seed/scales';
+import { familyOf } from '@/lib/content/families';
+import { SCALES } from '@/lib/seed/scales';
 import { PAYLOAD_ORDER_CORE } from '@/lib/seed/items';
 import { REFERENCES } from '@/lib/content/references';
 import CrisisBanner from './CrisisBanner';
-import ReportToolbar from './ReportToolbar';
-import ResultRadar from './ResultRadar';
+import Crystal from './Crystal';
+import DimensionSection from './DimensionSection';
+import LockGate from './LockGate';
+import ProfileOverview from './ProfileOverview';
+import ReportNav, { type NavItem } from './ReportNav';
 import ScoreBar from './ScoreBar';
-import ShareSheet from './ShareSheet';
+import ShareSection from './ShareSection';
 
-const reportedScaleCount = SCALES.filter(
-  (s) => s.dimensionGroup !== 'validity' && s.dimensionGroup !== 'wellbeing',
-).length;
+const REPORTED_SCALES = SCALES.filter((s) => s.dimensionGroup !== 'validity' && s.dimensionGroup !== 'wellbeing').length;
+const AXIS_FAMILIES = RADAR_SCALES.map((s) => familyOf(s.id));
+const AXIS_LABELS = RADAR_SCALES.map((s) => s.gem);
 
-const BAND_COPY: Record<string, string> = {
-  gering: 'gering ausgeprägt',
-  moderat: 'moderat ausgeprägt',
-  deutlich: 'deutlich ausgeprägt',
-  stark: 'stark ausgeprägt',
-};
+const READABILITY_COPY = {
+  klar: 'Stimmige Antworten',
+  eingeschraenkt: 'Mit Vorsicht lesen',
+  unklar: 'Kaum auswertbar',
+} as const;
 
 export default function ResultView() {
+  const [fragment, setFragment] = useState<string | null>(null);
   const [payload, setPayload] = useState<string | null>(null);
+  const [password, setPassword] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  // Section open state is owned here so the toolbar and the print path can both
-  // drive it through React rather than by mutating the DOM.
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [pendingPrint, setPendingPrint] = useState(false);
+  const [ready, setReady] = useState(false);
 
-  const allOpen = DIMENSIONS.every((d) => openSections.has(d.key));
+  useEffect(() => {
+    const read = () => {
+      const hash = window.location.hash.replace(/^#/, '');
+      setReady(true);
+      if (!hash) {
+        setError('In diesem Link steckt kein Ergebnis.');
+        setFragment(null);
+        setPayload(null);
+        return;
+      }
+      setError(null);
+      setFragment(hash);
+      // A locked link waits for the gate. Re-reading our own lock (after the share
+      // section swapped the address bar) must not throw the reader out again.
+      if (isLocked(hash)) {
+        setPayload((current) => (current && password ? current : null));
+      } else {
+        setPayload(hash);
+      }
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, [password]);
 
-  const toggleAll = () =>
-    setOpenSections(allOpen ? new Set() : new Set(DIMENSIONS.map((d) => d.key)));
+  const profile: Profile | null = useMemo(() => {
+    if (!payload) return null;
+    try {
+      const { answers, medianResponseMs } = decodePayload(payload);
+      // One synthetic timing per answer: the validity check only needs the median,
+      // and the link deliberately carries nothing finer than a coarse bucket.
+      const times = medianResponseMs !== null ? Object.keys(answers).map(() => medianResponseMs) : [];
+      return buildProfile(answers, times);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Der Link ließ sich nicht lesen.');
+      return null;
+    }
+  }, [payload]);
 
-  const setSectionOpen = (key: string, open: boolean) =>
-    setOpenSections((prev) => {
-      const next = new Set(prev);
-      if (open) next.add(key);
-      else next.delete(key);
-      return next;
-    });
+  const portrait = useMemo(() => (profile ? buildPortrait(profile.scores) : null), [profile]);
 
-  const requestPrint = () => {
-    setOpenSections(new Set(DIMENSIONS.map((d) => d.key)));
-    setPendingPrint(true);
-  };
-
-  // Print only after the expanded sections have actually been painted; a closed
-  // <details> renders nothing, so printing too early yields an empty report.
   useEffect(() => {
     if (!pendingPrint) return;
     setPendingPrint(false);
@@ -64,348 +95,347 @@ export default function ResultView() {
     return () => cancelAnimationFrame(id);
   }, [pendingPrint]);
 
-  useEffect(() => {
-    const read = () => {
-      const hash = window.location.hash.replace(/^#/, '');
-      if (!hash) {
-        setError('Dieser Link enthält kein Ergebnis.');
-        setPayload(null);
-        return;
-      }
-      setPayload(hash);
-      setError(null);
-    };
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
-  }, []);
+  if (!ready) return <div aria-busy="true" style={{ minHeight: '60vh' }} />;
 
-  const profile: Profile | null = useMemo(() => {
-    if (!payload) return null;
-    try {
-      const { answers, medianResponseMs } = decodePayload(payload);
-      // One synthetic timing sample per answer: evaluateValidity only needs the
-      // median, and the link deliberately carries nothing finer than a bucket.
-      const times = medianResponseMs !== null ? Object.keys(answers).map(() => medianResponseMs) : [];
-      return buildProfile(answers, times);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Der Link konnte nicht gelesen werden.');
-      return null;
-    }
-  }, [payload]);
-
-  if (error || !profile) {
+  if (fragment && isLocked(fragment) && !payload) {
     return (
-      <div className="card" style={{ textAlign: 'center' }}>
-        <h1>Kein Ergebnis in diesem Link</h1>
-        <p style={{ color: 'var(--ink-soft)' }}>
-          {error ?? 'Der Link scheint unvollständig zu sein.'} Da nichts gespeichert wird, lässt
-          sich ein verlorenes Ergebnis leider nicht wiederherstellen — dafür weiß auch niemand
-          sonst davon.
+      <LockGate
+        fragment={fragment}
+        onUnlocked={(p, pw) => {
+          setPassword(pw);
+          setPayload(p);
+        }}
+      />
+    );
+  }
+
+  if (error || !profile || !portrait || !payload) {
+    return (
+      <div className="lock-gate enter">
+        <span className="kicker">Kein Ergebnis</span>
+        <h1>Dieser Link lässt sich nicht öffnen.</h1>
+        <p className="muted">
+          {error ?? 'Der Link scheint unvollständig zu sein.'} Weil nichts gespeichert wird, lässt sich ein verlorenes
+          Ergebnis nicht wiederherstellen. Dafür weiß auch niemand sonst davon.
         </p>
-        <div style={{ maxWidth: 320, margin: '18px auto 0' }}>
-          <Link className="btn" href="/test">Test starten</Link>
-        </div>
+        <Link className="btn" href="/test" style={{ marginTop: 12 }}>
+          Test starten
+        </Link>
       </div>
     );
   }
 
-  const { scores, percentiles, bands, validity, archetype, patterns, wellbeing } = profile;
-  const radarData = RADAR_SCALES.map((s, i) => ({
-    axis: s.short,
-    value: radarValues(scores)[i],
-  }));
+  const { scores, percentiles, bands, validity, readability, archetype, patterns, wellbeing } = profile;
+  const unclear = readability === 'unklar';
+  const values = radarValues(scores);
+  const validityMessages = (Object.keys(VALIDITY_NOTES) as (keyof typeof VALIDITY_NOTES)[])
+    .filter((k) => validity[k])
+    .map((k) => VALIDITY_NOTES[k]);
 
-  const validityMessages = (
-    Object.entries(VALIDITY_NOTES) as [keyof typeof VALIDITY_NOTES, string][]
-  )
-    .filter(([key]) => validity[key])
-    .map(([, msg]) => msg);
+  const nav: NavItem[] = [
+    { id: 'kurz', label: 'Kurz gesagt' },
+    { id: 'ueberblick', label: 'Auf einen Blick' },
+    ...(!unclear && patterns.length > 0 ? [{ id: 'zusammenspiel', label: 'Zusammenspiel' }] : []),
+    { id: 'details', label: 'Im Detail' },
+    ...(wellbeing ? [{ id: 'wohlbefinden', label: 'Wohlbefinden' }] : []),
+    { id: 'behalten', label: 'Behalten & teilen' },
+    { id: 'methode', label: 'Methode' },
+  ];
+  let no = 0;
+  const num = () => String(++no).padStart(2, '0');
 
-  const shareLink = stripWellbeing(payload ?? '');
-
-  // Highest and lowest reported domains, for the "kurz gesagt" summary.
-  const domainIds = RADAR_SCALES.map((s) => s.id).filter((id) => id !== 'dark');
-  const ranked = domainIds
-    .map((id) => ({ id, v: scores[id] ?? 0, label: RADAR_SCALES.find((r) => r.id === id)!.label }))
-    .sort((a, b) => b.v - a.v);
+  const allOpen = DIMENSIONS.every((d) => open.has(d.key));
+  const setSection = (key: string, isOpen: boolean) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (isOpen) next.add(key);
+      else next.delete(key);
+      return next;
+    });
 
   return (
-    <>
-      {profile.crisis ? <CrisisBanner /> : null}
+    <div className="report">
+      <ReportNav items={nav} />
 
-      <header className="report-head">
-        <div>
-          <span className="kicker">Persönlichkeitsprofil</span>
-          <p className="report-meta">
-            {PAYLOAD_ORDER_CORE.length} beantwortete Fragen · {reportedScaleCount} ausgewertete Skalen
-            {wellbeing ? ' · inkl. Wohlbefindens-Modul' : ''}
-          </p>
-        </div>
-        <p className="report-meta report-meta-right">
-          Kein Datensatz angelegt.<br />Berechnet in deinem Browser.
-        </p>
-      </header>
+      <article className="report-main">
+        {profile.crisis ? <CrisisBanner /> : null}
 
-      <section className="archetype-hero">
-        <span className="kicker">Dein Archetyp</span>
-        <h1>{archetype.nameDe}</h1>
-        <div className="en">{archetype.nameEn}</div>
-        <p className="hook">{archetype.descriptionDe}</p>
-        <div className="rule-sm" aria-hidden />
-      </section>
-
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}><span className="sec-num">01</span>Kurz gesagt</h2>
-        <p>
-          Am stärksten ausgeprägt ist bei dir <strong>{ranked[0].label}</strong>, am schwächsten{' '}
-          <strong>{ranked[ranked.length - 1].label}</strong>.{' '}
-          {patterns.length > 0
-            ? `Interessanter als die Einzelwerte sind allerdings ${patterns.length === 1 ? 'das Muster' : `die ${patterns.length} Muster`}, ${patterns.length === 1 ? 'das' : 'die'} sich aus ihrer Kombination ergeben — weiter unten im Abschnitt „Was in deinem Profil zusammenspielt“.`
-            : 'Dein Profil ist vergleichsweise ausgeglichen — es gibt keine ausgeprägten Wechselwirkungen zwischen den Dimensionen.'}
-        </p>
-        <div className="strength-grid">
-          <div>
-            <h3>Stärken</h3>
-            <ul className="pill-list">
-              {archetype.strengths.map((s) => <li key={s}>{s}</li>)}
-            </ul>
-          </div>
-          <div>
-            <h3>Wachstumsfelder</h3>
-            <ul className="tight-list">
-              {archetype.growthAreas.map((g) => <li key={g}>{g}</li>)}
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      {validityMessages.length > 0 ? (
-        <div className="validity-banner" role="status">
-          <strong style={{ display: 'block', marginBottom: 4 }}>Zur Einordnung</strong>
-          {validityMessages.map((m) => (
-            <p key={m.slice(0, 20)} style={{ margin: '2px 0' }}>{m}</p>
-          ))}
-        </div>
-      ) : null}
-
-      <ReportToolbar allOpen={allOpen} onToggleAll={toggleAll} onPrint={requestPrint} />
-
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}><span className="sec-num">02</span>Gesamtprofil</h2>
-        <ResultRadar data={radarData} />
-        <p style={{ fontSize: '0.85rem', color: 'var(--ink-faint)', marginTop: 4 }}>
-          Werte von 0 bis 100 je Dimension. Kein Wert ist „gut“ oder „schlecht“ — das Muster zählt.
-        </p>
-      </div>
-
-      {patterns.length > 0 ? (
-        <section>
-          <h2><span className="sec-num">03</span>Was in deinem Profil zusammenspielt</h2>
-          <p style={{ color: 'var(--ink-soft)', marginTop: 0 }}>
-            Diese Beobachtungen entstehen aus Kombinationen mehrerer Skalen — sie sind der Teil,
-            den eine reine Werteliste nicht zeigen kann.
-          </p>
-          {patterns.map((p) => (
-            <article className="card pattern" key={p.id}>
-              <h3 className="pattern-title">{p.title}</h3>
-              <p className="pattern-lede">{p.lede}</p>
-              <p>{p.body}</p>
-              <p className="pattern-sowhat">
-                <strong>Was das praktisch heißt:</strong> {p.soWhat}
+        <section id="kurz" aria-labelledby="kurz-title">
+          {unclear ? (
+            <div className="unclear enter">
+              <span className="kicker">Dein Ergebnis</span>
+              <h1 id="kurz-title">Diesmal ergibt sich kein klares Bild.</h1>
+              {validityMessages.map((m) => (
+                <p key={m.slice(0, 24)}>{m}</p>
+              ))}
+              <p>
+                Ein Archetyp und eine Zusammenfassung wären hier mehr Zufall als Aussage. Darum fehlen sie. Die Werte
+                stehen unten trotzdem, nimm sie nur nicht zu ernst.
               </p>
-            </article>
-          ))}
-        </section>
-      ) : null}
-
-      <section>
-        <h2><span className="sec-num">04</span>Alle Dimensionen im Detail</h2>
-        <p style={{ color: 'var(--ink-soft)', marginTop: 0 }}>
-          Unter jeder Dimension stehen ihre Facetten. Dort wird sichtbar, was ein Gesamtwert
-          verschluckt — zwei Menschen mit derselben Zahl können völlig verschieden aussehen.
-        </p>
-
-        {DIMENSIONS.map((dim) => {
-          const domainScore = dim.domainId ? scores[dim.domainId] : undefined;
-          const domainBand = dim.domainId ? bands[dim.domainId] : undefined;
-          const showLowNote = dim.lowNote && domainScore !== undefined && domainScore < 40;
-
-          return (
-            <details
-              className="dim"
-              key={dim.key}
-              open={openSections.has(dim.key)}
-              onToggle={(e) => setSectionOpen(dim.key, e.currentTarget.open)}
-            >
-              <summary>
-                <span>
-                  {dim.title}
-                  {domainScore !== undefined && domainBand ? (
-                    <span className="summary-band">{BAND_COPY[domainBand]}</span>
-                  ) : null}
-                </span>
-              </summary>
-              <div className="dim-body">
-                <p className="standfirst">{dim.standfirst}</p>
-
-                {dim.domainId ? (
-                  <ScoreBar
-                    scaleId={dim.domainId}
-                    label={SCALE_BY_ID.get(dim.domainId)?.nameDe ?? dim.title}
-                    score={scores[dim.domainId] ?? 0}
-                    band={bands[dim.domainId]}
-                    percentile={percentiles[dim.domainId]}
-                    showPercentile={!!SCALE_BY_ID.get(dim.domainId)?.normSource}
-                    emphasis
+              <Link className="btn" href="/test">
+                Noch einmal in Ruhe
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="report-hero enter">
+                <div>
+                  <span className="kicker">Dein Archetyp</span>
+                  <h1 id="kurz-title">{archetype.nameDe}</h1>
+                  <div className="en">{archetype.nameEn}</div>
+                  <p className="hook">{archetype.descriptionDe}</p>
+                  <div className="report-meta">
+                    <span className={`readability is-${readability}`}>
+                      <i aria-hidden /> {READABILITY_COPY[readability]}
+                    </span>
+                    <span>{PAYLOAD_ORDER_CORE.length} Aussagen</span>
+                    <span>{REPORTED_SCALES} Skalen</span>
+                    <span>im Browser berechnet</span>
+                  </div>
+                </div>
+                <div className="report-hero-art">
+                  <Crystal
+                    values={values}
+                    families={AXIS_FAMILIES}
+                    labels={AXIS_LABELS}
+                    title={`Dein Facettenbild: ${RADAR_SCALES.map((s, i) => `${s.label} ${values[i]}`).join(', ')}`}
                   />
-                ) : null}
+                </div>
+              </div>
 
-                <div className="facet-block">
-                  {dim.domainId ? <h3>Facetten</h3> : null}
-                  {dim.scaleIds.map((id) => (
-                    <ScoreBar
-                      key={id}
-                      scaleId={id}
-                      label={SCALE_BY_ID.get(id)?.nameDe ?? id}
-                      blurb={SCALE_BY_ID.get(id)?.blurb}
-                      score={scores[id] ?? 0}
-                      band={bands[id]}
-                    />
+              {readability === 'eingeschraenkt' ? (
+                <div className="callout" role="status">
+                  <strong>Zur Einordnung</strong>
+                  {validityMessages.map((m) => (
+                    <p key={m.slice(0, 24)}>{m}</p>
                   ))}
                 </div>
+              ) : null}
 
-                <p>{dim.explanation}</p>
-
-                {showLowNote ? (
-                  <p className="inset-note">
-                    <strong>Bei niedrigen Werten:</strong> {dim.lowNote}
+              <div className="report-section" style={{ paddingTop: 40 }}>
+                <h2>
+                  <span className="no">{num()}</span>Was dich ausmacht
+                </h2>
+                {portrait.lines.length > 0 ? (
+                  <ul className="portrait">
+                    {portrait.lines.map((l) => (
+                      <li key={l.scaleId} className={`fam-${l.family}`}>
+                        <span>
+                          <span className="t">{l.text}</span>
+                          <span className="s">
+                            {l.label} · {l.pole === 'high' ? 'deutlich über' : 'deutlich unter'} der Mitte
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="lede">
+                    Dein Profil ist bemerkenswert ausgeglichen. Keine Skala liegt weit von der Mitte entfernt. Das heißt
+                    nicht „unauffällig“, sondern: Du hast in fast allem Spielraum in beide Richtungen.
+                  </p>
+                )}
+                {portrait.love.length === 2 ? (
+                  <p className="portrait-love">
+                    In Beziehungen würde dir am meisten fehlen: <b>{portrait.love[0].phrase}</b>, dicht gefolgt von{' '}
+                    <b>{portrait.love[1].phrase}</b>.
                   </p>
                 ) : null}
-
-                {dim.strengths && dim.strengths.length > 0 ? (
+                {archetype.strengths.length > 0 ? (
                   <>
-                    <h3>Stärken dieser Dimension</h3>
+                    <h3>Stärken deines Archetyps</h3>
                     <ul className="pill-list">
-                      {dim.strengths.map((s) => <li key={s}>{s}</li>)}
+                      {archetype.strengths.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
                     </ul>
-                  </>
-                ) : null}
-
-                {dim.means ? (
-                  <div className="means-grid">
-                    <div>
-                      <h3>Bedeutet</h3>
-                      <p style={{ margin: 0 }}>{dim.means}</p>
-                    </div>
-                    <div>
-                      <h3>Bedeutet nicht</h3>
-                      <p style={{ margin: 0 }}>{dim.meansNot}</p>
-                    </div>
-                  </div>
-                ) : null}
-
-                {dim.myths?.map((m) => (
-                  <div className="myth-card" key={m.myth.slice(0, 20)}>
-                    <div className="m">Mythos: „{m.myth}“</div>
-                    <div className="f">Fakt: {m.fact}</div>
-                  </div>
-                ))}
-
-                {dim.tips && dim.tips.length > 0 ? (
-                  <>
-                    <h3>Praktisch</h3>
+                    <h3>Woran du wachsen kannst</h3>
                     <ul className="tight-list">
-                      {dim.tips.map((t) => <li key={t.slice(0, 20)}>{t}</li>)}
+                      {archetype.growthAreas.map((g) => (
+                        <li key={g}>{g}</li>
+                      ))}
                     </ul>
                   </>
-                ) : null}
-
-                {dim.resources ? (
-                  <p className="inset-note">
-                    <strong>Weiterführend:</strong> {dim.resources}
-                  </p>
                 ) : null}
               </div>
-            </details>
-          );
-        })}
-      </section>
+            </>
+          )}
+        </section>
 
-      {wellbeing ? (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}><span className="sec-num">05</span>Wohlbefinden</h2>
-          <p style={{ color: 'var(--ink-soft)', marginTop: 0 }}>
-            Diese beiden Werte beschreiben die letzten zwei Wochen — eine Momentaufnahme, keine
-            Eigenschaft. Sie sind bewusst <strong>nicht</strong> Teil deines Teilen-Links.
+        <section id="ueberblick" className="report-section">
+          <h2>
+            <span className="no">{num()}</span>Auf einen Blick
+          </h2>
+          <p className="intro-text">
+            Jede Zeile ist eine Skala von 0 bis 100. Kein Wert ist gut oder schlecht. Wo die kleinen Ringe weit
+            auseinanderliegen, verbergen sich unter einer Zahl recht verschiedene Seiten von dir. Tippe auf eine Zeile
+            für die Details.
           </p>
-          <ScoreBar label="Stimmung (PHQ-9)" score={(wellbeing.phq9Sum / 27) * 100} rawLabel={`${wellbeing.phq9Sum} von 27`} />
-          <ScoreBar label="Anspannung (GAD-7)" score={(wellbeing.gad7Sum / 21) * 100} rawLabel={`${wellbeing.gad7Sum} von 21`} />
-          <p className="inset-note">
-            Diese Fragebögen sind in der Forschung etabliert, hier aber ausdrücklich kein Screening.
-            Wenn dich die Werte beunruhigen oder du seit Wochen leidest, ist ein Gespräch mit einer
-            Hausärztin oder einer psychotherapeutischen Sprechstunde der nächste sinnvolle Schritt.
-          </p>
-        </div>
-      ) : null}
+          <ProfileOverview scores={scores} bands={bands} />
+          {unclear ? null : (
+            <p className="fine" style={{ marginTop: 18 }}>
+              Für die fünf Temperaments-Skalen gibt es deutsche Vergleichswerte, du findest sie im Detail. Die übrigen
+              Skalen zeigen deinen Rohwert, ohne Bevölkerungsvergleich.
+            </p>
+          )}
+        </section>
 
-      <section>
-        <h2><span className="sec-num">06</span>Warum sich Dimensionen überlappen</h2>
-        {OVERLAPS.map((o) => (
-          <div className="card" key={o.title}>
-            <h3 style={{ marginTop: 0, textTransform: 'none', letterSpacing: 0, fontSize: '1.05rem', color: 'var(--ink)' }}>
-              {o.title}
-            </h3>
-            <p style={{ marginBottom: 0 }}>{o.text}</p>
+        {!unclear && patterns.length > 0 ? (
+          <section id="zusammenspiel" className="report-section">
+            <h2>
+              <span className="no">{num()}</span>Was zusammenspielt
+            </h2>
+            <p className="intro-text">
+              Diese Beobachtungen entstehen erst aus der Kombination mehrerer Skalen. Genau das kann eine Liste von
+              Einzelwerten nicht zeigen.
+            </p>
+            <div className="patterns">
+              {patterns.map((p, i) => (
+                <article className="pattern" key={p.id}>
+                  <span className="no">MUSTER {String(i + 1).padStart(2, '0')}</span>
+                  <h3>{p.title}</h3>
+                  <p className="lede">{p.lede}</p>
+                  <p className="body">{p.body}</p>
+                  <div className="sowhat">
+                    <b>Was du damit anfangen kannst</b>
+                    {p.soWhat}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section id="details" className="report-section">
+          <h2>
+            <span className="no">{num()}</span>Im Detail
+          </h2>
+          <p className="intro-text">
+            Unter jeder Skala stehen ihre Facetten, dazu was sie bedeutet, was sie nicht bedeutet und was im Alltag hilft.
+          </p>
+          <div className="report-tools no-print">
+            <button
+              className="tool-btn"
+              onClick={() => setOpen(allOpen ? new Set() : new Set(DIMENSIONS.map((d) => d.key)))}
+              aria-expanded={allOpen}
+            >
+              {allOpen ? 'Alle zuklappen' : 'Alle aufklappen'}
+            </button>
+            <button
+              className="tool-btn"
+              onClick={() => {
+                setOpen(new Set(DIMENSIONS.map((d) => d.key)));
+                setPendingPrint(true);
+              }}
+            >
+              Als PDF sichern
+            </button>
           </div>
-        ))}
-      </section>
-
-      <section>
-        <h2><span className="sec-num">07</span>Methode und Quellen</h2>
-        <div className="card">
-          <p style={{ marginTop: 0 }}>
-            Jede Frage zählt mit einem festgelegten Gewicht auf eine oder mehrere Skalen. Die
-            Rohwerte werden auf eine Skala von 0 bis 100 normiert; ein Bevölkerungsvergleich wird
-            nur dort ausgewiesen, wo veröffentlichte deutsche Normwerte vorliegen — für die übrigen
-            Skalen wäre er erfunden. Die Gewichte sind theoriegeleitete Startwerte und noch nicht
-            empirisch kalibriert; die eigens formulierten Fragen sind noch nicht validiert. Beides
-            steht offen im Quellcode.
-          </p>
-          <ol className="ref-list">
-            {REFERENCES.map((r) => (
-              <li key={r.id}>
-                <span className="ref-cite">
-                  {r.authors} ({r.year}). <em>{r.title}</em>. {r.source}.
-                  {r.doi ? (
-                    <>
-                      {' '}
-                      <a href={`https://doi.org/${r.doi}`} rel="noopener noreferrer" target="_blank">
-                        doi:{r.doi}
-                      </a>
-                    </>
-                  ) : null}
-                </span>
-                <span className="ref-use">{r.usedFor}</span>
-              </li>
+          <div className="dims" style={{ marginTop: 18 }}>
+            {DIMENSIONS.map((dim) => (
+              <DimensionSection
+                key={dim.key}
+                dim={dim}
+                scores={scores}
+                bands={bands}
+                percentiles={percentiles}
+                open={open.has(dim.key)}
+                onToggle={(o) => setSection(dim.key, o)}
+              />
             ))}
-          </ol>
-        </div>
-      </section>
+          </div>
+        </section>
 
-      <ShareSheet payload={payload ?? ''} shareLink={shareLink} archetypeName={archetype.nameDe} hasWellbeing={!!wellbeing} />
+        {wellbeing ? (
+          <section id="wohlbefinden" className="report-section">
+            <h2>
+              <span className="no">{num()}</span>Wohlbefinden
+            </h2>
+            <p className="intro-text">
+              Diese zwei Werte beschreiben die letzten zwei Wochen. Eine Momentaufnahme, keine Eigenschaft. In einem
+              geteilten Link stehen sie nie.
+            </p>
+            <div className="bars">
+              <ScoreBar label="Stimmung (PHQ-9)" score={(wellbeing.phq9Sum / 27) * 100} rawLabel={`${wellbeing.phq9Sum} von 27`} />
+              <ScoreBar label="Anspannung (GAD-7)" score={(wellbeing.gad7Sum / 21) * 100} rawLabel={`${wellbeing.gad7Sum} von 21`} />
+            </div>
+            <p className="inset-note">
+              Beide Fragebögen sind in der Forschung etabliert, hier aber ausdrücklich kein Screening. Wenn dich die Werte
+              beunruhigen oder es dir seit Wochen schlecht geht, ist ein Gespräch in der Hausarztpraxis oder einer
+              psychotherapeutischen Sprechstunde ein guter nächster Schritt.
+            </p>
+          </section>
+        ) : null}
 
-      <div className="card promise">
-        <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>{PRIVACY_PROMISE.headline}</h2>
-        <ul className="promise-list">
-          {PRIVACY_PROMISE.points.map((p) => <li key={p.slice(0, 24)}>{p}</li>)}
-        </ul>
-        <p style={{ fontSize: '0.88rem', color: 'var(--ink-faint)', marginBottom: 0 }}>
-          <Link href="/transparenz">Wie das technisch funktioniert →</Link>
-        </p>
-      </div>
+        <section id="behalten" className="report-section">
+          <h2>
+            <span className="no">{num()}</span>Behalten & teilen
+          </h2>
+          <ShareSection
+            payload={payload}
+            hasWellbeing={!!wellbeing}
+            archetype={unclear ? null : archetype}
+            crystal={{ values, families: AXIS_FAMILIES }}
+            initialPassword={password}
+          />
+          <div className="card" style={{ marginTop: 22 }}>
+            <h3 style={{ marginTop: 0 }}>{PRIVACY_PROMISE.headline}</h3>
+            <ul className="check-list">
+              {PRIVACY_PROMISE.points.map((p) => (
+                <li key={p.slice(0, 24)}>{p}</li>
+              ))}
+            </ul>
+            <p className="fine" style={{ marginTop: 14 }}>
+              <Link href="/transparenz">So funktioniert das technisch</Link>
+            </p>
+          </div>
+        </section>
 
-      <p style={{ fontSize: '0.88rem', color: 'var(--ink-faint)' }}>{DISCLAIMER_RESULT}</p>
-    </>
+        <section id="methode" className="report-section">
+          <h2>
+            <span className="no">{num()}</span>Methode
+          </h2>
+          <p className="intro-text">
+            Jede Aussage zählt mit einem festen Gewicht auf eine oder mehrere Skalen. Die Rohwerte werden auf 0 bis 100
+            umgerechnet. Einen Vergleich mit der Bevölkerung gibt es nur dort, wo veröffentlichte deutsche Normwerte
+            existieren. Die Gewichte sind theoriegeleitete Startwerte und noch nicht an echten Daten geeicht, die eigenen
+            Aussagen sind noch nicht validiert. Beides steht offen im Quellcode.
+          </p>
+          <details className="method">
+            <summary>Warum sich Skalen überlappen</summary>
+            {OVERLAPS.map((o) => (
+              <div key={o.title}>
+                <h3>{o.title}</h3>
+                <p>{o.text}</p>
+              </div>
+            ))}
+          </details>
+          <details className="method">
+            <summary>Quellen ({REFERENCES.length})</summary>
+            <ol className="ref-list">
+              {REFERENCES.map((r) => (
+                <li key={r.id}>
+                  <span className="ref-cite">
+                    {r.authors} ({r.year}). <em>{r.title}</em>. {r.source}.
+                    {r.doi ? (
+                      <>
+                        {' '}
+                        <a href={`https://doi.org/${r.doi}`} rel="noopener noreferrer" target="_blank">
+                          doi:{r.doi}
+                        </a>
+                      </>
+                    ) : null}
+                  </span>
+                  <span className="ref-use">{r.usedFor}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
+          <p className="fine" style={{ marginTop: 28 }}>
+            {DISCLAIMER_RESULT}
+          </p>
+        </section>
+      </article>
+    </div>
   );
 }

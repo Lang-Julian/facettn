@@ -10,12 +10,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sitePath } from '../src/lib/urls';
-import { ITEMS, CORE_ITEMS, PAYLOAD_ORDER_CORE, PAYLOAD_ORDER_WELLBEING, PHQ9_ITEM_IDS } from '../src/lib/seed/items';
+import { ITEMS, CORE_ITEMS, CONSISTENCY_GROUPS, PAYLOAD_ORDER_CORE, PAYLOAD_ORDER_WELLBEING, PHQ9_ITEM_IDS } from '../src/lib/seed/items';
 import { SCALES } from '../src/lib/seed/scales';
 import { ARCHETYPES } from '../src/lib/seed/archetypes';
 import { DIMENSIONS, RADAR_SCALES, radarValues } from '../src/lib/content/dimensions';
 import { detectPatterns } from '../src/lib/content/patterns';
 import { REFERENCES } from '../src/lib/content/references';
+import { TRAIT_LINES } from '../src/lib/content/traits';
+import { FAMILIES } from '../src/lib/content/families';
 import { encodePayload, decodePayload, stripWellbeing, extractPayload } from '../src/lib/share/payload';
 import { buildProfile } from '../src/lib/profile';
 import { buildMatchInsights } from '../src/lib/match';
@@ -57,6 +59,22 @@ function answers(pick: (i: number, id: string) => number, withWellbeing = false,
   return a;
 }
 
+/**
+ * A coherent respondent: one level per scale, agreeing with that scale's positively
+ * keyed statements to the same degree as disagreeing with its negatively keyed ones.
+ * Unlike a cyclic click pattern, this is what a real person's answers look like to
+ * the inconsistency check.
+ */
+function persona(level: (scaleIndex: number) => number) {
+  const keyed = new Map<string, number>();
+  CONSISTENCY_GROUPS.forEach((g, si) => {
+    const l = level(si);
+    g.pos.forEach((id) => keyed.set(id, l));
+    g.neg.forEach((id) => keyed.set(id, 6 - l));
+  });
+  return answers((i, id) => keyed.get(id) ?? (i % 3) + 2);
+}
+
 // ───────────────────────────────────────────────────────────── Struktur
 section('Struktur des Fragebogens');
 ok(`${CORE_ITEMS.length} Kernfragen`, CORE_ITEMS.length > 190);
@@ -87,6 +105,12 @@ const orphanUi = dimScales.filter((id) => mid.scores[id] === undefined);
 ok('Jede auf der Seite gezeigte Skala existiert', orphanUi.length === 0, orphanUi.join(', '));
 const unshown = REPORTED.filter((s) => !dimScales.includes(s.id));
 ok('Keine berichtete Skala fehlt in der Darstellung', unshown.length === 0, unshown.map((s) => s.id).join(', '));
+const noTrait = REPORTED.filter((s) => !s.id.startsWith('love_') && s.id !== 'attn_challenge' && !TRAIT_LINES[s.id]);
+ok('Jede berichtete Skala hat Sätze fürs Porträt', noTrait.length === 0, noTrait.map((s) => s.id).join(', '));
+const inOverview = new Set(FAMILIES.flatMap((f) => f.rows.flatMap((r) => [r.id, ...(r.facets ?? [])])));
+// attn_challenge qualifies the ADHS reading and is shown there, not as a trait row.
+const notInOverview = REPORTED.filter((s) => !s.id.startsWith('love_') && s.id !== 'attn_challenge' && !inOverview.has(s.id));
+ok('Jede berichtete Skala steht im Überblick', notInOverview.length === 0, notInOverview.map((s) => s.id).join(', '));
 ok('Radar hat 10 Achsen mit Werten', radarValues(mid.scores).length === 10 && radarValues(mid.scores).every((v) => v >= 0 && v <= 100));
 ok('Alle Radar-Achsen sind echte Skalen oder Aggregate',
   RADAR_SCALES.every((r) => r.id === 'dark' || mid.scores[r.id] !== undefined));
@@ -141,8 +165,19 @@ ok('Fehlgeschlagene Kontrollfrage wird erkannt', buildProfile(cheat).validity.at
 ok('Gleichförmiges Antworten wird erkannt', buildProfile(answers(() => 3)).validity.straightlining === true);
 ok('Schnelles Klicken wird erkannt', buildProfile(answers((i) => (i % 5) + 1), [300, 320, 280]).validity.fastResponding === true);
 ok('Normales Tempo löst nicht aus', buildProfile(answers((i) => (i % 5) + 1), [4000, 4200]).validity.fastResponding === false);
-ok('Sauberer Durchlauf ohne Flags',
-  Object.values(buildProfile(answers((i) => (i % 5) + 1), [3000, 3200, 3100]).validity).every((v) => v === false));
+const coherent = buildProfile(persona((si) => [2, 4, 1, 5, 3][si % 5]), [3000, 3200, 3100]);
+ok('Stimmiger Durchlauf ohne Flags', Object.values(coherent.validity).every((v) => v === false),
+  JSON.stringify(coherent.validity));
+ok('Stimmiger Durchlauf ist klar lesbar', coherent.readability === 'klar');
+ok('Zyklisches Durchklicken gilt als widersprüchlich',
+  buildProfile(answers((i) => (i % 5) + 1), [3000]).validity.inconsistent === true);
+let rs = 11;
+const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+const randomRuns = Array.from({ length: 200 }, () => buildProfile(answers(() => 1 + Math.floor(rnd() * 5)), [3000]));
+const randomCaught = randomRuns.filter((p) => p.readability === 'unklar').length;
+ok(`Zufallsantworten werden erkannt (${randomCaught}/200)`, randomCaught >= 190);
+const allAgree = buildProfile(answers(() => 5), [3000]);
+ok('Durchgehende Zustimmung ist unklar lesbar', allAgree.readability === 'unklar');
 
 // ───────────────────────────────────────────────────────────── Archetypen
 section('Archetypen');

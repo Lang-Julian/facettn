@@ -63,8 +63,8 @@ export function precisionNote(scaleId: string): string | null {
     case 'exact':
       return null;
     case 'coarse':
-      return `Aus ${n} Fragen — auf Fünferschritte gerundet, feiner gibt die Skala es nicht her.`;
+      return `Aus ${n} Aussagen. Darum auf Fünferschritte gerundet, feiner gibt die Skala es nicht her.`;
     case 'band':
-      return `Aus ${n} Fragen — nur als Tendenz lesbar, eine Zahl wäre hier Scheingenauigkeit.`;
+      return `Aus ${n} Aussagen. Nur als Tendenz lesbar, eine Zahl wäre hier Scheingenauigkeit.`;
   }
 }

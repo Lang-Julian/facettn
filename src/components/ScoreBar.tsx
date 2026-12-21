@@ -1,15 +1,14 @@
-// A single score bar.
+// One score as a bar, for the detail sections.
 //
-// Two honesty rules are enforced here rather than left to the caller:
-// 1. The displayed number never has more resolution than the scale supports
-//    (see lib/precision.ts). A short scale shows a rounded value or none at all.
-// 2. Percentile context appears only where real published norms exist. Inventing a
-//    population comparison for a scale that has none is exactly the false precision
-//    this instrument is trying not to commit.
+// Two honesty rules live here rather than with the caller:
+// 1. The number never has more resolution than the scale supports (see
+//    lib/precision.ts). A four-item scale shows steps of five.
+// 2. A population comparison appears only where published norms exist. Inventing
+//    one for a scale without norms is exactly the false precision this test avoids.
 
-import { displayValue, precisionNote, resolutionFor } from '@/lib/precision';
+import { displayValue, precisionNote } from '@/lib/precision';
 
-const BAND_LABEL: Record<string, string> = {
+const BAND_WORD: Record<string, string> = {
   gering: 'gering',
   moderat: 'moderat',
   deutlich: 'deutlich',
@@ -25,7 +24,8 @@ export default function ScoreBar({
   percentile,
   showPercentile = false,
   rawLabel,
-  emphasis = false,
+  domain = false,
+  showPrecision = false,
 }: {
   scaleId?: string;
   label: string;
@@ -35,40 +35,37 @@ export default function ScoreBar({
   percentile?: number;
   showPercentile?: boolean;
   rawLabel?: string;
-  emphasis?: boolean;
+  domain?: boolean;
+  /** Off by default: a section states its rounding once instead of under every bar. */
+  showPrecision?: boolean;
 }) {
   const shown = scaleId ? displayValue(scaleId, score) : Math.round(score);
-  const note = scaleId ? precisionNote(scaleId) : null;
-  const bandOnly = scaleId ? resolutionFor(scaleId) === 'band' : false;
+  const note = scaleId && showPrecision ? precisionNote(scaleId) : null;
   const pct = percentile !== undefined ? Math.round(percentile) : undefined;
 
   return (
-    <div className={`score-bar-row${emphasis ? ' emphasis' : ''}`}>
-      <div className="score-bar-label">
-        <span className="score-bar-name">{label}</span>
-        <span className="score-bar-value">
-          {rawLabel ?? (shown !== null ? shown : null)}
-          {band ? <span className="band-chip">{BAND_LABEL[band] ?? band}</span> : null}
+    <div className={`bar-row${domain ? ' is-domain' : ''}`}>
+      <div className="bar-head">
+        <span className="bar-name">{label}</span>
+        <span className="bar-val">
+          <b>{rawLabel ?? shown}</b>
+          {band ? BAND_WORD[band] ?? band : null}
         </span>
       </div>
       <div
-        className={`score-bar-track${bandOnly ? ' approximate' : ''}`}
+        className="bar-track"
         role="img"
-        aria-label={`${label}: ${
-          shown !== null ? `${shown} von 100` : `${band ?? 'ohne Wert'} ausgeprägt`
-        }${
-          showPercentile && pct !== undefined ? `, höher als etwa ${pct} % der Vergleichsgruppe` : ''
+        aria-label={`${label}: ${rawLabel ?? `${shown} von 100`}${band ? `, ${BAND_WORD[band] ?? band}` : ''}${
+          showPercentile && pct !== undefined ? `, höher als etwa ${pct} Prozent der Vergleichsgruppe` : ''
         }`}
       >
-        <div className="score-bar-fill" style={{ width: `${Math.max(1, Math.round(score))}%` }} />
+        <div className="bar-fill" style={{ width: `${Math.max(1.5, Math.min(100, score))}%` }} />
       </div>
-      {blurb ? <p className="score-bar-blurb">{blurb}</p> : null}
+      {blurb ? <p className="bar-note">{blurb}</p> : null}
       {showPercentile && pct !== undefined ? (
-        <p className="score-bar-blurb">
-          Höher als etwa {pct} % der deutschen Vergleichsstichprobe.
-        </p>
+        <p className="bar-note">Höher als etwa {pct} % der deutschen Vergleichsstichprobe.</p>
       ) : null}
-      {note ? <p className="score-bar-precision">{note}</p> : null}
+      {note ? <p className="bar-note">{note}</p> : null}
     </div>
   );
 }

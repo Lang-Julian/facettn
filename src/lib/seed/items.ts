@@ -13,7 +13,7 @@
 // A facet item automatically also loads its parent domain at full weight, so the
 // domain score is computed from all of its items rather than from facet averages.
 
-import type { ItemDef, Loading } from '@/lib/engine/types';
+import type { ConsistencyGroup, ItemDef, Loading } from '@/lib/engine/types';
 import { SCALE_BY_ID } from './scales';
 
 /** [scaleId, weight, direction] — direction -1 means the item counts inverted. */
@@ -97,7 +97,7 @@ const BLOCK_2: Spec[] = [
   { id: 'n11', text: 'Kleinigkeiten können meine Laune komplett drehen.', primary: 'n_labil' },
   { id: 'n12', text: 'Meine Grundstimmung bleibt über den Tag hinweg stabil.', primary: '-n_labil' },
   { id: 'o7', text: 'Ich lese oder höre regelmäßig etwas, nur um es zu verstehen.', primary: 'o_neugier' },
-  { id: 'o8', text: 'Mir reicht, dass etwas funktioniert — das Warum interessiert mich wenig.', primary: '-o_neugier' },
+  { id: 'o8', text: 'Mir reicht, dass etwas funktioniert. Das Warum interessiert mich wenig.', primary: '-o_neugier' },
   { id: 'o9', text: 'Ein gut gestalteter Raum verändert, wie ich mich fühle.', primary: 'o_aesthetik' },
   { id: 'o10', text: 'Ob etwas schön ist, spielt für mich kaum eine Rolle.', primary: '-o_aesthetik' },
   { id: 'o11', text: 'Ich male mir Situationen im Voraus lebhaft aus.', primary: 'o_fantasie' },
@@ -275,7 +275,7 @@ const BLOCK_6: Spec[] = [
 const CHECKS: Record<string, Spec> = {
   ac1: { id: 'ac1', text: 'Bitte wähle hier „trifft eher nicht zu“ aus.', primary: '', attentionCheck: 2 },
   ac2: { id: 'ac2', text: 'Um zu zeigen, dass du aufmerksam liest, wähle „trifft voll zu“.', primary: '', attentionCheck: 5 },
-  ac3: { id: 'ac3', text: 'Diese Frage misst nichts — bitte wähle „teils/teils“.', primary: '', attentionCheck: 3 },
+  ac3: { id: 'ac3', text: 'Diese Frage misst nichts. Bitte wähle hier „teils/teils“.', primary: '', attentionCheck: 3 },
   sd1: { id: 'sd1', text: 'Ich habe noch nie in meinem Leben gelogen.', primary: 'sd', socialDesirability: true },
   sd2: { id: 'sd2', text: 'Ich bin immer und ausnahmslos höflich, auch wenn man mich ärgert.', primary: 'sd', socialDesirability: true },
   sd3: { id: 'sd3', text: 'Ich habe nie im Leben etwas genommen, das mir nicht gehört.', primary: 'sd', socialDesirability: true },
@@ -294,9 +294,9 @@ const WELLBEING: { id: string; text: string }[] = [
   { id: 'phq3', text: 'Schwierigkeiten, ein- oder durchzuschlafen, oder vermehrter Schlaf.' },
   { id: 'phq4', text: 'Müdigkeit oder das Gefühl, keine Energie zu haben.' },
   { id: 'phq5', text: 'Verminderter Appetit oder übermäßiges Bedürfnis zu essen.' },
-  { id: 'phq6', text: 'Schlechte Meinung von dir selbst; das Gefühl, versagt oder Angehörige enttäuscht zu haben.' },
+  { id: 'phq6', text: 'Schlechte Meinung von dir selbst oder das Gefühl, versagt oder Angehörige enttäuscht zu haben.' },
   { id: 'phq7', text: 'Schwierigkeiten, dich auf etwas zu konzentrieren, etwa beim Lesen.' },
-  { id: 'phq8', text: 'Verlangsamte Bewegungen oder Sprache — oder das Gegenteil: Zappeligkeit und Ruhelosigkeit.' },
+  { id: 'phq8', text: 'Verlangsamte Bewegungen oder Sprache, oder im Gegenteil Zappeligkeit und Ruhelosigkeit.' },
   { id: 'phq9', text: 'Gedanken, dass du lieber tot wärst oder dir Leid zufügen möchtest.' },
   { id: 'gad1', text: 'Nervosität, Ängstlichkeit oder Anspannung.' },
   { id: 'gad2', text: 'Unfähigkeit, Sorgen zu stoppen oder zu kontrollieren.' },
@@ -344,9 +344,10 @@ const BLOCKS: { block: number; specs: Spec[]; insert?: Record<number, string> }[
   { block: 6, specs: interleave(BLOCK_6), insert: { 6: 'ac3' } },
 ];
 
-function build(): { items: ItemDef[]; loadings: Loading[] } {
+function build(): { items: ItemDef[]; loadings: Loading[]; groups: ConsistencyGroup[] } {
   const items: ItemDef[] = [];
   const loadings: Loading[] = [];
+  const groups = new Map<string, ConsistencyGroup>();
   let position = 1;
 
   const emit = (spec: Spec, block: number) => {
@@ -370,6 +371,14 @@ function build(): { items: ItemDef[]; loadings: Loading[] } {
     if (!primaryId) return; // attention checks measure nothing
     loadings.push({ itemId: spec.id, scaleId: primaryId, weight: 1, direction: primaryDir });
 
+    // Keyed groups for the inconsistency index: the primary scale only, never the
+    // social-desirability items (agreeing with all of them is their whole signal).
+    if (!spec.socialDesirability && !spec.choice) {
+      const g = groups.get(primaryId) ?? { scaleId: primaryId, pos: [], neg: [] };
+      (primaryDir === 1 ? g.pos : g.neg).push(spec.id);
+      groups.set(primaryId, g);
+    }
+
     // A facet item also feeds its parent domain at full weight.
     const parent = SCALE_BY_ID.get(primaryId)?.parent;
     if (parent) {
@@ -390,7 +399,7 @@ function build(): { items: ItemDef[]; loadings: Loading[] } {
     for (const idx of Object.keys(insert ?? {})) {
       if (Number(idx) >= specs.length) {
         throw new Error(
-          `insert index ${idx} exceeds block ${block} (${specs.length} items) — item would be lost`,
+          `insert index ${idx} exceeds block ${block} (${specs.length} items), the item would be lost`,
         );
       }
     }
@@ -417,13 +426,19 @@ function build(): { items: ItemDef[]; loadings: Loading[] } {
     });
   }
 
-  return { items, loadings };
+  return {
+    items,
+    loadings,
+    groups: [...groups.values()].filter((g) => g.pos.length > 0 && g.neg.length > 0),
+  };
 }
 
 const built = build();
 
 export const ITEMS: ItemDef[] = built.items;
 export const LOADINGS: Loading[] = built.loadings;
+/** Scales with both positively and negatively keyed items — see inconsistencyIndex(). */
+export const CONSISTENCY_GROUPS: ConsistencyGroup[] = built.groups;
 
 export const CORE_ITEMS = ITEMS.filter((i) => i.module === 'core');
 export const WELLBEING_ITEMS = ITEMS.filter((i) => i.module === 'wellbeing');
