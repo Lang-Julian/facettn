@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function ErgebnisPage() {
   return (
-    <main>
+    <main className="report-page">
       <ResultView />
     </main>
   );

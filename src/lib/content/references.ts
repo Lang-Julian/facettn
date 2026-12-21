@@ -41,7 +41,7 @@ export const REFERENCES: Reference[] = [
     title: 'The genetics of autism spectrum disorders and related neuropsychiatric disorders in childhood',
     source: 'American Journal of Psychiatry, 167(11), 1357–1363',
     doi: '10.1176/appi.ajp.2010.10020223',
-    usedFor: 'Überschneidung von autistischen und ADHS-Zügen (51 % Doppelkriterien, rg = 0,87) — Grundlage der AuDHD-Auswertung.',
+    usedFor: 'Überschneidung von autistischen und ADHS-Zügen (51 % Doppelkriterien, rg = 0,87). Grundlage der AuDHD-Auswertung.',
   },
   {
     id: 'hull2021',
@@ -59,7 +59,7 @@ export const REFERENCES: Reference[] = [
     title: 'Empathy in autism and psychopathy: a systematic review of the dissociation between cognitive and affective empathy',
     source: 'Frontiers in Psychiatry',
     doi: '10.3389/fpsyt.2024.1375170',
-    usedFor: 'Gegenläufige Muster von kognitiver und affektiver Empathie — Grundlage der Empathie-Auswertung.',
+    usedFor: 'Gegenläufige Muster von kognitiver und affektiver Empathie. Grundlage der Empathie-Auswertung.',
   },
   {
     id: 'patrick2009',
@@ -118,7 +118,7 @@ export const REFERENCES: Reference[] = [
     authors: 'Meta-Analyse zur Validität selbsteingeschätzter Intelligenz',
     year: '2024',
     title: 'Mirror, Mirror on the Wall: A Meta-Analysis on the Validity of Self-Assessed Intelligence through the Lens of the Multiverse',
-    source: 'Journal of Intelligence, 12(9), 81 — 278 Effektstärken, N = 36.833',
+    source: 'Journal of Intelligence, 12(9), 81. 278 Effektstärken, N = 36.833',
     doi: '10.3390/jintelligence12090081',
     usedFor: 'Warum dieser Test keine Begabung feststellt: Selbsteinschätzung und gemessener IQ korrelieren nur zu r = 0,30.',
   },
@@ -137,7 +137,7 @@ export const REFERENCES: Reference[] = [
     year: '2005',
     title: 'Misdiagnosis and dual diagnoses of gifted children and adults: ADHD, bipolar, OCD, Asperger\'s, depression, and other disorders',
     source: 'Great Potential Press',
-    usedFor: 'Verwechslung von Unterforderung mit Aufmerksamkeitsstörung — Grundlage der Anspruchsabhängigkeits-Skala.',
+    usedFor: 'Verwechslung von Unterforderung mit Aufmerksamkeitsstörung. Grundlage der Skala zur Anspruchsabhängigkeit.',
   },
   {
     id: 'goldberg1999',

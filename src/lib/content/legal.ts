@@ -68,7 +68,7 @@ export function assertLegalReady(): void {
   const missing = missingLegalFields();
   if (missing.length > 0) {
     throw new Error(
-      `Impressum unvollständig — fehlende Felder: ${missing.join(', ')}.\n` +
+      `Impressum unvollständig. Fehlende Felder: ${missing.join(', ')}.\n` +
         'Ein öffentlich erreichbares deutschsprachiges Angebot braucht ein vollständiges ' +
         'Impressum (§ 5 DDG). Bitte src/lib/content/legal.ts ausfüllen.',
     );

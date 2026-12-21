@@ -37,7 +37,7 @@ export const SCALES: ScaleDef[] = [
   // ---------- Big Five facets ----------
   { id: 'e_gesellig', nameDe: 'Geselligkeit', dimensionGroup: 'big5', parent: 'big5_E', blurb: 'Wie sehr dich die Gesellschaft anderer auflädt.' },
   { id: 'e_durchsetzung', nameDe: 'Durchsetzung', dimensionGroup: 'big5', parent: 'big5_E', blurb: 'Wie selbstverständlich du das Wort ergreifst und führst.' },
-  { id: 'e_energie', nameDe: 'Tatendrang', dimensionGroup: 'big5', parent: 'big5_E', blurb: 'Dein Grundtempo — Aktivität und Begeisterungsfähigkeit.' },
+  { id: 'e_energie', nameDe: 'Tatendrang', dimensionGroup: 'big5', parent: 'big5_E', blurb: 'Dein Grundtempo: wie aktiv und wie schnell begeistert du bist.' },
 
   { id: 'a_mitgefuehl', nameDe: 'Mitgefühl', dimensionGroup: 'big5', parent: 'big5_A', blurb: 'Wie stark dich das Wohl anderer beschäftigt.' },
   { id: 'a_respekt', nameDe: 'Rücksicht', dimensionGroup: 'big5', parent: 'big5_A', blurb: 'Wie höflich und konfliktschonend du auftrittst.' },
@@ -69,7 +69,7 @@ export const SCALES: ScaleDef[] = [
   { id: 'au_routine', nameDe: 'Routinebedarf', dimensionGroup: 'neuro', parent: 'autism', blurb: 'Wie sehr Struktur trägt und Veränderung kostet.' },
   { id: 'au_sensorik', nameDe: 'Sensorische Empfindlichkeit', dimensionGroup: 'neuro', parent: 'autism', blurb: 'Reizverarbeitung bei Geräusch, Licht, Textur.' },
   { id: 'au_interesse', nameDe: 'Tiefeninteressen', dimensionGroup: 'neuro', parent: 'autism', blurb: 'Die Fähigkeit, in ein Thema komplett einzutauchen.' },
-  { id: 'au_woertlich', nameDe: 'Wörtliches Verstehen', dimensionGroup: 'neuro', parent: 'autism', blurb: 'Direktheit statt Zwischenton — gesagt ist gemeint.' },
+  { id: 'au_woertlich', nameDe: 'Wörtliches Verstehen', dimensionGroup: 'neuro', parent: 'autism', blurb: 'Direktheit statt Zwischenton. Gesagt ist gemeint.' },
 
   { id: 'masking', nameDe: 'Masking', dimensionGroup: 'neuro', blurb: 'Der bewusste Aufwand, sozial „normal“ zu wirken.' },
 
@@ -77,7 +77,7 @@ export const SCALES: ScaleDef[] = [
   // at all. Asks whether *difficulty* improves focus — deliberately not whether
   // *interest* does, because interest-driven attention is a hallmark of ADHD too
   // (hyperfocus) and therefore separates nothing.
-  { id: 'attn_challenge', nameDe: 'Anspruchsabhängigkeit der Aufmerksamkeit', dimensionGroup: 'neuro', blurb: 'Ob deine Konzentration mit steigender Schwierigkeit besser wird — oder unabhängig davon bleibt.' },
+  { id: 'attn_challenge', nameDe: 'Anspruchsabhängigkeit der Aufmerksamkeit', dimensionGroup: 'neuro', blurb: 'Ob deine Konzentration mit steigender Schwierigkeit besser wird oder gleich bleibt.' },
 
   // ---------- Dark Traits ----------
   { id: 'dark_bold', nameDe: 'Furchtlosigkeit', dimensionGroup: 'dark', blurb: 'Ruhe unter Druck, Lust am Risiko, souveränes Auftreten.' },
@@ -86,8 +86,8 @@ export const SCALES: ScaleDef[] = [
   { id: 'dark_grand', nameDe: 'Grandiosität', dimensionGroup: 'dark', blurb: 'Das Gefühl, über dem Durchschnitt zu stehen.' },
 
   // ---------- Empathie ----------
-  { id: 'emp_cog', nameDe: 'Kognitive Empathie', dimensionGroup: 'empathy', blurb: 'Verstehen, was in anderen vorgeht — der Kopf-Anteil.' },
-  { id: 'emp_aff', nameDe: 'Affektive Empathie', dimensionGroup: 'empathy', blurb: 'Mitfühlen, was andere fühlen — der Bauch-Anteil.' },
+  { id: 'emp_cog', nameDe: 'Kognitive Empathie', dimensionGroup: 'empathy', blurb: 'Verstehen, was in anderen vorgeht. Der Anteil im Kopf.' },
+  { id: 'emp_aff', nameDe: 'Affektive Empathie', dimensionGroup: 'empathy', blurb: 'Mitfühlen, was andere fühlen. Der Anteil im Bauch.' },
 
   // ---------- Bindung ----------
   { id: 'att_anx', nameDe: 'Bindungsangst', dimensionGroup: 'attachment', blurb: 'Sorge vor Verlust und Zurückweisung in engen Beziehungen.' },
@@ -95,7 +95,7 @@ export const SCALES: ScaleDef[] = [
   { id: 'att_secure', nameDe: 'Bindungssicherheit', dimensionGroup: 'attachment', blurb: 'Nähe zulassen können, ohne dich zu verlieren.' },
 
   // ---------- Love Styles ----------
-  { id: 'love_klartext', nameDe: 'Klartext', dimensionGroup: 'love', blurb: 'Zuneigung in Worten — gesagt, nicht vorausgesetzt.' },
+  { id: 'love_klartext', nameDe: 'Klartext', dimensionGroup: 'love', blurb: 'Zuneigung in Worten. Gesagt, nicht vorausgesetzt.' },
   { id: 'love_momente', nameDe: 'Momente', dimensionGroup: 'love', blurb: 'Ungeteilte gemeinsame Zeit als Kern von Nähe.' },
   { id: 'love_anpacken', nameDe: 'Anpacken', dimensionGroup: 'love', blurb: 'Liebe zeigen, indem du anderen den Rücken freihältst.' },
   { id: 'love_naehe', nameDe: 'Nähe', dimensionGroup: 'love', blurb: 'Körperliche Nähe als Sprache.' },
@@ -103,7 +103,7 @@ export const SCALES: ScaleDef[] = [
   { id: 'love_zeichen', nameDe: 'Zeichen', dimensionGroup: 'love', blurb: 'Kleine durchdachte Gesten mit Bedeutung.' },
 
   // ---------- Sensibilität ----------
-  { id: 'perf_self', nameDe: 'Eigener Anspruch', dimensionGroup: 'sensitivity', blurb: 'Maßstäbe, die du selbst setzt — unabhängig davon, was andere verlangen.' },
+  { id: 'perf_self', nameDe: 'Eigener Anspruch', dimensionGroup: 'sensitivity', blurb: 'Maßstäbe, die du selbst setzt, unabhängig davon, was andere verlangen.' },
   { id: 'perf_social', nameDe: 'Erwarteter Anspruch', dimensionGroup: 'sensitivity', blurb: 'Das Gefühl, dass andere Fehlerlosigkeit von dir erwarten.' },
 
   { id: 'hsp', nameDe: 'Hochsensibilität', dimensionGroup: 'sensitivity', blurb: 'Intensivere Verarbeitung von Reizen und Stimmungen.' },

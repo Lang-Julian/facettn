@@ -9,17 +9,21 @@ import { DISCLAIMER_FOOTER } from '@/lib/content/copy';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Facettn — der Persönlichkeitstest, der nichts von dir speichert',
+    default: 'Facettn · der Persönlichkeitstest, der nichts von dir speichert',
     template: '%s · Facettn',
   },
   description:
-    'Multidimensionaler Selbsttest: ADHS-Züge, autistische Züge, Big Five mit Facetten, Bindungsstil, Empathie und Love Styles in einem Profil. Ohne E-Mail, ohne Konto, ohne Datenbank — die Auswertung läuft in deinem Browser.',
+    'Persönlichkeitstest mit Facetten: ADHS-Züge, autistische Züge, Big Five, Bindung, Empathie und Love Styles in einem Profil. Ohne E-Mail, ohne Konto, ohne Datenbank. Die Auswertung läuft in deinem Browser.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#fcfcfb',
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f6f3ed' },
+    { media: '(prefers-color-scheme: dark)', color: '#121118' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -56,25 +60,45 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body>
-        <a href="#inhalt" className="skip-link">Zum Inhalt springen</a>
+        <a href="#inhalt" className="skip-link">
+          Zum Inhalt springen
+        </a>
         <header className="site-header">
-          <Link href="/" className="wordmark">Facettn</Link>
+          <Link href="/" className="wordmark" aria-label="Facettn, zur Startseite">
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <polygon points="12,1.5 21.5,8 18,21.5 6,21.5 2.5,8" fill="var(--f-temperament)" />
+              <polygon points="12,1.5 21.5,8 12,11" fill="var(--f-closeness)" />
+              <polygon points="21.5,8 18,21.5 12,11" fill="var(--f-sense)" />
+              <polygon points="18,21.5 6,21.5 12,11" fill="var(--f-focus)" />
+              <polygon points="6,21.5 2.5,8 12,11" fill="var(--f-drive)" />
+              <polygon points="2.5,8 12,1.5 12,11" fill="var(--f-temperament)" />
+              <polygon points="12,6.5 16,9.5 14.5,14.5 9.5,14.5 8,9.5" fill="var(--gem-table)" opacity="0.9" />
+            </svg>
+            Facettn
+          </Link>
           <nav aria-label="Hauptnavigation">
             <Link href="/transparenz">Transparenz</Link>
-            <Link href="/test">Test</Link>
+            <Link href="/test" className="nav-cta">
+              Test starten
+            </Link>
           </nav>
         </header>
-        <div id="inhalt" tabIndex={-1}>{children}</div>
+        <div id="inhalt" tabIndex={-1}>
+          {children}
+        </div>
         <footer className="site-footer">
           <p>{DISCLAIMER_FOOTER}</p>
-          <p style={{ marginTop: 12 }}>
-            Kein Konto, keine Datenbank, keine Cookies. Deine Antworten verlassen dein Gerät nicht —{' '}
-            <Link href="/transparenz">so funktioniert das</Link>.
+          <p>
+            Kein Konto, keine Datenbank, keine Cookies. Deine Antworten verlassen dein Gerät nicht.{' '}
+            <Link href="/transparenz">So funktioniert das</Link>
           </p>
           <nav aria-label="Rechtliches">
             <Link href="/transparenz">Transparenz</Link>
             <Link href="/datenschutz">Datenschutz</Link>
             <Link href="/impressum">Impressum</Link>
+            <a href="https://github.com/Lang-Julian/facettn" rel="noopener noreferrer">
+              Quellcode
+            </a>
           </nav>
         </footer>
       </body>

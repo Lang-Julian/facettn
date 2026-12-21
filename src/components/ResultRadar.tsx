@@ -2,7 +2,7 @@
 // clips axis labels at the left/right extremes on narrow viewports (recharts
 // #2301/#2450) and it costs ~90 KB of JS for one chart. Pure SVG scales cleanly via
 // viewBox, anchors each label by its angle, and renders server-side.
-// Series colors validated with the dataviz six checks: #4442c8 / #0d9488.
+// Colours come from the theme (.radar classes), so light and dark both work.
 
 export interface RadarDatum {
   axis: string;
@@ -15,8 +15,6 @@ const CENTER = SIZE / 2;
 const RADIUS = 108; // leaves room for labels inside the viewBox
 const RINGS = [25, 50, 75, 100];
 
-const SERIES_A = '#4442c8';
-const SERIES_B = '#0d9488';
 
 function point(i: number, n: number, value: number, radius = RADIUS) {
   const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
@@ -49,10 +47,10 @@ export default function ResultRadar({
 
   const summary = data
     .map((d) => `${d.axis} ${Math.round(d.value)}${hasCompare ? ` gegenüber ${Math.round(d.compare ?? 0)}` : ''}`)
-    .join('; ');
+    .join(', ');
 
   return (
-    <figure style={{ margin: '8px 0 0' }}>
+    <figure className="radar" style={{ margin: '8px 0 0' }}>
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         width="100%"
@@ -64,43 +62,40 @@ export default function ResultRadar({
           <polygon
             key={lvl}
             points={polygon(Array(n).fill(lvl))}
-            fill="none"
-            stroke="#e9e8ef"
+            className="grid"
             strokeWidth={1}
           />
         ))}
         {data.map((_, i) => {
           const p = point(i, n, 100);
-          return <line key={i} x1={CENTER} y1={CENTER} x2={p.x} y2={p.y} stroke="#e9e8ef" strokeWidth={1} />;
+          return <line key={i} className="grid" x1={CENTER} y1={CENTER} x2={p.x} y2={p.y} strokeWidth={1} />;
         })}
 
         {hasCompare ? (
           <polygon
             points={polygon(compares)}
-            fill={SERIES_B}
-            fillOpacity={0.1}
-            stroke={SERIES_B}
+            className="series-b"
+            fillOpacity={0.12}
             strokeWidth={2}
             strokeLinejoin="round"
           />
         ) : null}
         <polygon
           points={polygon(values)}
-          fill={SERIES_A}
-          fillOpacity={hasCompare ? 0.1 : 0.13}
-          stroke={SERIES_A}
+          className="series-a"
+          fillOpacity={hasCompare ? 0.12 : 0.15}
           strokeWidth={2}
           strokeLinejoin="round"
         />
 
         {values.map((v, i) => {
           const p = point(i, n, v);
-          return <circle key={i} cx={p.x} cy={p.y} r={2.5} fill={SERIES_A} />;
+          return <circle key={i} className="series-a" cx={p.x} cy={p.y} r={2.5} />;
         })}
         {hasCompare
           ? compares.map((v, i) => {
               const p = point(i, n, v);
-              return <circle key={i} cx={p.x} cy={p.y} r={2.5} fill={SERIES_B} />;
+              return <circle key={i} className="series-b" cx={p.x} cy={p.y} r={2.5} />;
             })
           : null}
 
@@ -116,9 +111,6 @@ export default function ResultRadar({
               x={p.x}
               y={p.y + dy}
               textAnchor={anchor}
-              fontSize={10.5}
-              fill="#5d5c6e"
-              fontFamily="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
             >
               {d.axis}
             </text>
@@ -127,28 +119,13 @@ export default function ResultRadar({
       </svg>
 
       {hasCompare ? (
-        <figcaption
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 22,
-            fontSize: '0.85rem',
-            color: 'var(--ink-soft)',
-            marginTop: 10,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <span
-              aria-hidden
-              style={{ width: 11, height: 11, borderRadius: 2, background: SERIES_A, display: 'inline-block' }}
-            />
+        <figcaption className="legend">
+          <span>
+            <i aria-hidden style={{ background: 'var(--f-temperament)' }} />
             {selfLabel}
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <span
-              aria-hidden
-              style={{ width: 11, height: 11, borderRadius: 2, background: SERIES_B, display: 'inline-block' }}
-            />
+          <span>
+            <i aria-hidden style={{ background: 'var(--f-focus)' }} />
             {compareLabel}
           </span>
         </figcaption>
