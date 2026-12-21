@@ -21,6 +21,7 @@
 // link can never be silently reinterpreted against a newer questionnaire.
 
 import { ITEMS, PAYLOAD_ORDER_CORE, PAYLOAD_ORDER_WELLBEING } from '@/lib/seed/items';
+import { LOCK_PREFIX } from './lock';
 
 export const PAYLOAD_VERSION = 'v3';
 
@@ -151,11 +152,15 @@ export function stripWellbeing(payload: string): string {
   return parts.slice(0, 3).join('.');
 }
 
-/** Pull a payload out of a full URL or accept a bare payload / fragment. */
+/**
+ * Pull a payload out of a full URL or accept a bare payload or fragment. A
+ * password-protected link is returned as is: unlocking it needs the password, and
+ * that is the caller's job.
+ */
 export function extractPayload(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   const hash = trimmed.indexOf('#');
   const candidate = hash >= 0 ? trimmed.slice(hash + 1) : trimmed;
-  return candidate.startsWith(`${PAYLOAD_VERSION}.`) ? candidate : null;
+  return candidate.startsWith(`${PAYLOAD_VERSION}.`) || candidate.startsWith(LOCK_PREFIX) ? candidate : null;
 }
